@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# review-base: the commit a branch review compares against, shared by revdiff
+# (prefix+V), tuicr (prefix+R) and nvim (<leader>fG, :BranchDiff).
+#
+# The base branch is origin's default branch (origin/HEAD), else main, else
+# master. The review base is where HEAD left it (the merge-base), so changes
+# that landed on the base branch later never show up, as in an MR. On the base
+# branch itself that is origin's tip, so the review is your unpushed work.
+#
+# Prints "<sha><TAB><label>", e.g. "3f2a...	feat-x vs origin/main", or
+# nothing when there is no base branch.
+#
+# Usage: review-base [--any] [dir]   (--any is accepted for older callers)
+set -u
+
+[[ ${1:-} == --any ]] && shift
+dir=${1:-.}
+
+git() { command git -C "$dir" "$@"; }
+
+base=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)
+for ref in "$base" main master; do
+  [[ -n $ref ]] && git rev-parse --verify --quiet "$ref^{commit}" >/dev/null && { base=$ref; break; }
+  base=
+done
+[[ -n $base ]] || exit 0
+
+mb=$(git merge-base "$base" HEAD 2>/dev/null) || exit 0
+branch=$(git branch --show-current)
+printf '%s\t%s vs %s\n' "$mb" "${branch:-HEAD}" "$base"
