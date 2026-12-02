@@ -48,9 +48,6 @@ brew "claude-squad"
 brew "postgresql@17"           # server for `brew services`; psql itself comes from mise postgres
 brew "libpq"
 brew "mysql"
-brew "redis"
-brew "valkey", link: false
-brew "lazysql"
 
 # --- Runtimes other formulae need (not for direct use; mise owns your node/ruby/python) -----
 brew "node"                    # also runs the npm globals below and pi (~/.local/pi-bin)
@@ -70,14 +67,7 @@ brew "xcode-build-server"
 brew "eslint"
 brew "oxfmt"
 brew "lua-language-server"
-brew "maven"
-brew "cmake"
-brew "r"
-brew "swagger-codegen"
-brew "click"                   # k8s TUI
-brew "gitlab-runner"
 brew "databricks/tap/databricks", trusted: true
-brew "parquet-cli"
 
 # --- Media ----------------------------------------------------------------------------------
 brew "ffmpeg"
@@ -108,9 +98,6 @@ cask "font-victor-mono-nerd-font"
 # --- Global npm packages (on Homebrew node, so they don't follow per-repo node pins) ------
 npm "@earendil-works/pi-coding-agent"
 npm "@openai/codex"
-npm "apollo"
-npm "aws-cdk"
-npm "gitlab-ci-local"
 npm "gnhf"
 npm "svelte-check"
 npm "ts-node"
