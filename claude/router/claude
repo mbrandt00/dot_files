@@ -8,7 +8,9 @@ personal="$HOME/.claude-personal" work="$HOME/.claude"
 lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 # macOS paths are case-insensitive, so ~/Personal must still match.
 case "$(lc "$PWD/")" in
-  "$(lc "$HOME")"/personal/*) want=$personal other=$work ;;
+  # Same personal folders as hooks/account-guard.sh; keep the two lists in step.
+  "$(lc "$HOME")"/personal/* | "$(lc "$HOME")"/.config/* | "$(lc "$HOME")"/.claude-personal/*)
+                              want=$personal other=$work ;;
   "$(lc "$HOME")"/work/*)     want=$work other=$personal ;;
   *)                          want=$work other= ;;
 esac
