@@ -1,7 +1,7 @@
 -- LSP on Neovim's native client. nvim-lspconfig only supplies the server definitions
 -- (its lsp/*.lua files); our overrides live in after/lsp/<server>.lua.
 --
--- Default maps from Neovim cover the rest: K hover, grn rename, gra code action,
+-- Default maps from Neovim cover the rest: grn rename, gra code action,
 -- grr references, gri implementation, grt type definition, gO symbols, [d / ]d
 -- diagnostics, <C-w>d diagnostic float, <C-s> signature help in insert mode.
 --
@@ -59,6 +59,7 @@ return {
         },
       },
       virtual_text = false,
+      float = { border = "rounded" },
       -- Full messages under the cursor's line only.
       virtual_lines = { current_line = true },
       underline = true,
@@ -74,11 +75,10 @@ return {
           client.server_capabilities.documentFormattingProvider = false
           client.server_capabilities.documentRangeFormattingProvider = false
         end
-        if client:supports_method "textDocument/inlayHint" then
-          vim.lsp.inlay_hint.enable(true, { bufnr = ev.buf })
-        end
-
         local function map(lhs, rhs, desc) vim.keymap.set("n", lhs, rhs, { buffer = ev.buf, silent = true, desc = desc }) end
+        -- Rounded borders per float, not via winborder: a global winborder doubles
+        -- the borders Telescope and the other pickers draw themselves.
+        map("K", function() vim.lsp.buf.hover { border = "rounded" } end, "Hover")
         map("gd", "<cmd>Telescope lsp_definitions<CR>", "Show LSP definitions")
         map("gD", vim.lsp.buf.declaration, "Go to declaration")
         map("gt", "<cmd>Telescope lsp_type_definitions<CR>", "Show LSP type definitions")
