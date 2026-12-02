@@ -32,6 +32,8 @@ while true; do
     q)
       tmux set -gu @server_state
       tmux switch-client -l 2>/dev/null
-      tmux kill-session -t '=server' ;;
+      # kill-window, not kill-session: the window is also linked in blake_street and would survive.
+      tmux kill-window -t "$TMUX_PANE"
+      exit ;;
   esac
 done
