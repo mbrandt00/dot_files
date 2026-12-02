@@ -1,42 +1,44 @@
-coc/
-/op
-/uv
+# Allow-list: ignore everything in ~/.config, then opt tracked tools back in.
+# Apps drop their own folders here; new ones stay ignored by default.
+/*
+!/.gitignore
 
-Dadroit
-glab-cli
-iterm2
-jgit
-spotify-tui
-tmux/plugins
+!/act/
+!/claude/
+!/ghostty/
+!/git/
+!/homebrew/
+!/lazygit/
+!/mise/
+!/nvim/
+!/pueue/
+!/revdiff/
+!/spotify-player/
+!/spotifyd/
+!/tfenv/
+!/tmux/
+!/tuicr/
+!/worktrunk/
 
-.DS_Store
-1Password/
-filezilla/
-gh/
-lazydocker/
-opencode/
-opencode-claude-code-auth/
-rclone/
-swiftpm/
+# --- exclusions inside tracked folders ---
 
-# machine-local app state and secrets
-.wrangler/
-configstore/
-crossnote/
-homebrew/*
-!homebrew/Brewfile
-sops/
-spotatui/
+# Brewfile only
+/homebrew/*
+!/homebrew/Brewfile
 
-# work org identifiers (public repo) and downloaded binaries
-okta-mcp/
-tfenv/versions/
-# hand-made backups
-*.bak-*
-# python bytecode
-__pycache__/
+# tpm-managed plugins
+/tmux/plugins/
+
+# downloaded terraform binaries
+/tfenv/versions/
+
 # revdiff review history (includes work repos)
-revdiff/history/
+/revdiff/history/
 
 # worktrunk per-machine command approvals
-worktrunk/approvals.toml*
+/worktrunk/approvals.toml*
+
+# anywhere
+.DS_Store
+*.bak-*
+__pycache__/
