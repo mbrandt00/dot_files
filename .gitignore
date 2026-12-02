@@ -23,7 +23,8 @@ swiftpm/
 .wrangler/
 configstore/
 crossnote/
-homebrew/
+homebrew/*
+!homebrew/Brewfile
 sops/
 spotatui/
 

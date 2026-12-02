@@ -1,0 +1,121 @@
+# Homebrew: everything that is NOT a dev CLI or language runtime.
+# Dev CLIs and runtimes live in mise: ~/.config/mise/config.toml (`mise use -g <tool>`).
+# Never list a tool in both places.
+#
+# HOMEBREW_BUNDLE_FILE points here (~/.zprofile), so plain `brew bundle ...` uses this file.
+#   brew bundle install          install anything listed but missing
+#   brew bundle check --verbose  what's listed but not installed
+#   brew bundle cleanup          what's installed but NOT listed (drift); add --force to remove it
+# Change Homebrew by editing this file, then `brew bundle install`. Avoid ad-hoc `brew install`.
+
+# --- Taps -----------------------------------------------------------------------------------
+tap "databricks/tap"
+tap "gbevin/tools", trusted: true
+tap "morantron/tmux-fingers", trusted: true
+tap "nikitabobko/tap"
+tap "peripheryapp/periphery"
+tap "umputun/apps"
+
+# --- Core / shell ---------------------------------------------------------------------------
+brew "mise"                    # runtime + CLI manager (owns everything dev-tool shaped)
+brew "git"
+brew "git-filter-repo"
+brew "curl"                    # keg-only; on PATH via ~/.zprofile
+brew "coreutils"
+brew "unzip"
+brew "tree"
+brew "htop"
+brew "telnet"
+brew "nmap"
+brew "direnv"
+brew "duti"                    # default apps for file types
+brew "fswatch"
+brew "pueue", restart_service: :changed
+brew "tmux"
+brew "morantron/tmux-fingers/tmux-fingers", trusted: true
+brew "sesh"
+brew "worktrunk"               # wt
+brew "umputun/apps/revdiff", trusted: true
+brew "powerlevel10k"
+brew "pure"
+brew "zsh-autosuggestions"
+brew "cliclick"
+brew "cloc"
+brew "rtk"
+brew "claude-squad"
+
+# --- Databases & services -------------------------------------------------------------------
+brew "postgresql@17"           # server for `brew services`; psql itself comes from mise postgres
+brew "libpq"
+brew "mysql"
+brew "redis"
+brew "valkey", link: false
+brew "lazysql"
+
+# --- Runtimes other formulae need (not for direct use; mise owns your node/ruby/python) -----
+brew "node"                    # also runs the npm globals below and pi (~/.local/pi-bin)
+brew "ruby", link: false       # fastlane's ruby
+brew "openjdk"                 # keg-only; on PATH via ~/.zprofile
+brew "pipx"
+
+# --- iOS / Swift ----------------------------------------------------------------------------
+brew "fastlane"
+brew "swiftformat"
+brew "swiftlint"
+brew "periphery"
+brew "xcbeautify"
+brew "xcode-build-server"
+
+# --- Language tooling -----------------------------------------------------------------------
+brew "eslint"
+brew "oxfmt"
+brew "lua-language-server"
+brew "maven"
+brew "cmake"
+brew "r"
+brew "swagger-codegen"
+brew "click"                   # k8s TUI
+brew "gitlab-runner"
+brew "databricks/tap/databricks", trusted: true
+brew "parquet-cli"
+
+# --- Media ----------------------------------------------------------------------------------
+brew "ffmpeg"
+brew "imagemagick"
+brew "poppler"
+brew "potrace"
+brew "fluid-synth"
+brew "gbevin/tools/receivemidi", trusted: true
+brew "gbevin/tools/sendmidi"
+brew "spotify_player"
+brew "spotifyd"
+
+# --- Apps & fonts (casks) -------------------------------------------------------------------
+cask "ghostty"
+cask "nikitabobko/tap/aerospace"
+cask "orbstack"                # docker + kubectl (~/.orbstack/bin)
+cask "bruno"
+cask "chatgpt"
+cask "git-credential-manager"
+cask "session-manager-plugin"  # AWS SSM
+cask "peripheryapp/periphery/periphery"
+cask "swiftformat-for-xcode"
+cask "wkhtmltopdf"
+cask "font-hack-nerd-font"
+cask "font-maple-mono-nf"
+cask "font-victor-mono-nerd-font"
+
+# --- Global npm packages (on Homebrew node, so they don't follow per-repo node pins) ------
+npm "@earendil-works/pi-coding-agent"
+npm "@openai/codex"
+npm "apollo"
+npm "aws-cdk"
+npm "gitlab-ci-local"
+npm "gnhf"
+npm "svelte-check"
+npm "ts-node"
+npm "typescript"
+npm "typescript-language-server"
+
+# --- Cargo ----------------------------------------------------------------------------------
+cargo "spotatui", source: "https://github.com/LargeModGames/spotatui"
