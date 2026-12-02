@@ -3,3 +3,6 @@
 [projects."github.com/mbrandt00/Bravissimo"]
 # Sibling checkouts: ~/personal/Bravissimo-feature-area-short
 worktree-path = "{{ repo_path }}/../{{ repo }}-{{ branch | sanitize }}"
+# Free the removed worktree's Xcode caches (4–10G each; Xcode never reclaims
+# them): its custom -derivedDataPath dirs, then the DerivedData orphan sweep.
+post-remove = "~/.claude/skills/derived-data-cleanup/remove-worktree-caches.sh {{ worktree_name }} {{ primary_worktree_path }}"
