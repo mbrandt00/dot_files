@@ -1,6 +1,6 @@
 # Homebrew: everything that is NOT a dev CLI or language runtime.
 # Dev CLIs and runtimes live in mise: ~/.config/mise/config.toml (`mise use -g <tool>`).
-# Never list a tool in both places.
+# Never list a tool in both places. Language servers for nvim come from mason.
 #
 # HOMEBREW_BUNDLE_FILE points here (~/.zprofile), so plain `brew bundle ...` uses this file.
 #   brew bundle install          install anything listed but missing
@@ -13,7 +13,6 @@ tap "databricks/tap"
 tap "gbevin/tools", trusted: true
 tap "morantron/tmux-fingers", trusted: true
 tap "nikitabobko/tap"
-tap "peripheryapp/periphery"
 tap "umputun/apps"
 
 # --- Core / shell ---------------------------------------------------------------------------
@@ -66,7 +65,6 @@ brew "xcode-build-server"
 # --- Language tooling -----------------------------------------------------------------------
 brew "eslint"
 brew "oxfmt"
-brew "lua-language-server"
 brew "databricks/tap/databricks", trusted: true
 
 # --- Media ----------------------------------------------------------------------------------
@@ -88,7 +86,6 @@ cask "bruno"
 cask "chatgpt"
 cask "git-credential-manager"
 cask "session-manager-plugin"  # AWS SSM
-cask "peripheryapp/periphery/periphery"
 cask "swiftformat-for-xcode"
 cask "wkhtmltopdf"
 cask "font-hack-nerd-font"
@@ -102,7 +99,6 @@ npm "gnhf"
 npm "svelte-check"
 npm "ts-node"
 npm "typescript"
-npm "typescript-language-server"
 
 # --- Cargo ----------------------------------------------------------------------------------
 cargo "spotatui", source: "https://github.com/LargeModGames/spotatui"
