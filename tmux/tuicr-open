@@ -18,7 +18,8 @@ fi
 
 iid=$(glab mr view -F json 2>/dev/null | jq -r '.iid // empty' 2>/dev/null)
 
-if [[ -n "$iid" ]] && tmux has-session -t '=server' 2>/dev/null; then
+# The server window can outlive the "server" session (it stays linked in blake_street), so look for the window.
+if [[ -n "$iid" && -n $(~/.config/tmux/server-window.sh) ]]; then
   here=$(git rev-parse --show-toplevel)
   server=$(tmux show -gv @server_path 2>/dev/null)
   if [[ -n $server && $server != "$here" ]]; then
