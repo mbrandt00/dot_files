@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Open one group of files in revdiff, floating over the calling Claude pane (revdiff-popup).
+# Notes left in it are pasted back into that pane's Claude input box.
+#   Uncommitted changes: diff against HEAD, so staged, unstaged and new files all show.
+#   Clean tree: everything since the branch left its base (review-base).
+#
+# Usage: revdiff-group [-C DIR] --label TEXT [--description-file FILE] -- FILE…
+#   FILE paths are relative to the worktree root. The description shows on revdiff's `i` key,
+#   as plain text: markdown is not rendered, so align tables yourself (column -t -s'|').
+set -euo pipefail
+dir=$PWD label="" desc=""
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -C) dir=$2; shift 2 ;;
+    --label) label=$2; shift 2 ;;
+    --description-file) desc=$2; shift 2 ;;
+    --) shift; break ;;
+    *) echo "revdiff-group: unknown option $1" >&2; exit 2 ;;
+  esac
+done
+[[ $# -gt 0 ]] || { echo "usage: revdiff-group [-C DIR] --label TEXT [--description-file FILE] -- FILE…" >&2; exit 2; }
+pane=${TMUX_PANE:?revdiff-group: not inside tmux}
+root=$(git -C "$dir" rev-parse --show-toplevel)
+client=$(tmux list-clients -F '#{client_name} #{client_session}' |
+  awk -v s="$(tmux display -p -t "$pane" '#S')" '$2 == s {print $1; exit}')
+[[ -n $client ]] || { echo "revdiff-group: no client attached to this session" >&2; exit 1; }
+
+extra=()
+if [[ -n $(git -C "$root" status --porcelain) ]]; then mode=--tree extra=(HEAD); else mode=--branch; fi
+for f in "$@"; do extra+=(-F "$f"); done
+[[ -n $desc ]] && extra+=("--description-file=$(realpath "$desc")")
+
+tmux run-shell -b "$(printf '%q ' "$(dirname "$(realpath "$0")")/revdiff-popup" \
+  "$mode" "$pane" "$root" "$client" --label "$label" -- "${extra[@]}")"
+echo "opened: $label"
