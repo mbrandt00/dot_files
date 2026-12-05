@@ -6,7 +6,7 @@
 #             with revdiff and nvim), committed or not
 # With an MR open and the dev server on another checkout, asks first whether to move it here.
 #
-# Usage (from tmux.conf):  popup -d DIR -E "tuicr-open [--tree]"
+# Usage (from tmux.conf and nvim):  float --size 95 PANE DIR tuicr -- tuicr-open [--tree]
 set -u
 
 if [[ ${1:-} == --tree ]]; then

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Run a command in a modal floating pane over PANE. Unlike display-popup, which belongs to the
+# client and follows you to any window, the floating pane belongs to PANE's window: switch away
+# and it is still there when you come back. -A keeps it visible over a zoomed pane; prefix keys
+# still work while it is open. One per window: a second one is refused with a message.
+#
+# Usage: float [--wait] [--size PCT] PANE DIR TITLE -- COMMAND [ARG…]
+#   --size PCT  a centred box PCT% of the window (default: cover PANE; 90% if PANE is small)
+#   --wait      return only after COMMAND exits (or the pane is killed)
+set -u
+wait="" size=""
+while :; do
+  case ${1:-} in
+    --wait) wait=1; shift ;;
+    --size) size=${2%\%}; shift 2 ;;
+    *) break ;;
+  esac
+done
+pane=$1 dir=$2 title=$3
+shift 3
+[[ ${1:-} == -- ]] && shift
+
+if [[ -z $size ]]; then
+  read -r pl pt pw ph < <(tmux display-message -p -t "$pane" '#{pane_left} #{pane_top} #{pane_width} #{pane_height}')
+  if (( pw >= 100 && ph >= 24 )); then geom=(-X "$pl" -Y "$pt" -x "$pw" -y "$ph"); else size=90; fi
+fi
+if [[ -n $size ]]; then
+  off=$(( (100 - size) / 2 ))
+  geom=(-X "$off%" -Y "$off%" -x "$size%" -y "$size%")
+fi
+
+if ! float=$(tmux new-pane -A -O -P -F '#{pane_id}' -t "$pane" "${geom[@]}" -c "$dir" -T "$title" \
+  "$(printf '%q ' "$@")" 2>&1); then
+  [[ $float == *"already has a modal pane"* ]] && float="something is already open in this window"
+  tmux display-message -t "$pane" -d 4000 "$title: $float"
+  exit 1
+fi
+tmux set-option -p -t "$float" remain-on-exit off
+if [[ -n $wait ]]; then
+  while [[ -n $(tmux display-message -p -t "$float" '#{pane_id}' 2>/dev/null) ]]; do sleep 0.5; done
+fi

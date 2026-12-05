@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# revdiff in a modal floating pane over the pane, lazygit-style. The floating pane belongs to
-# the pane's window (unlike display-popup, which follows the client to whatever window you
-# switch to), so it stays where it was opened; prefix keys still work.
+# revdiff floating over the pane (tmux/float: stays in that window, prefix keys still work).
 #   prefix+v  --tree    uncommitted work (working tree, including new files)
 #   prefix+V  --branch  everything since the branch left its base (review-base,
 #                       shared with tuicr and nvim), committed or not
@@ -42,20 +40,9 @@ esac
 args+=(${extra[@]+"${extra[@]}"}) # empty-array safe under set -u in bash 3.2
 [[ -n $label ]] && what="$what · $label"
 
-# Cover the pane itself; fall back to a centred 90% box when the pane is too small to review in.
-read -r pl pt pw ph < <(tmux display-message -p -t "$pane" '#{pane_left} #{pane_top} #{pane_width} #{pane_height}')
-if (( pw >= 100 && ph >= 24 )); then
-  geom=(-X "$pl" -Y "$pt" -x "$pw" -y "$ph")
-else
-  geom=(-X 5% -Y 5% -x 90% -y 90%)
-fi
-
 out=$(mktemp "${TMPDIR:-/tmp}/revdiff-output-XXXXXX")
-float=$(tmux new-pane -O -P -F '#{pane_id}' -t "$pane" "${geom[@]}" -c "$root" -T "revdiff · $repo · $what" \
-  "$(printf '%q ' revdiff "${args[@]}" -o "$out")") || { say "could not open a floating pane"; exit 0; }
-tmux set-option -p -t "$float" remain-on-exit off
-# new-pane returns at once: wait until revdiff exits (or the pane is killed) before reading the notes.
-while [[ -n $(tmux display-message -p -t "$float" '#{pane_id}' 2>/dev/null) ]]; do sleep 0.5; done
+# Floats over the pane and stays in its window (float); wait for revdiff to exit before reading notes.
+"$(dirname "$self")/float" --wait "$pane" "$root" "revdiff · $repo · $what" -- revdiff "${args[@]}" -o "$out" || { rm -f "$out"; exit 0; }
 if [[ ! -s $out ]]; then rm -f "$out"; exit 0; fi
 
 tmux set-buffer -b revdiff "Address my revdiff annotations in $out (reviewed: $what in $root)."
