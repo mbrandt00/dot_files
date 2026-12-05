@@ -10,8 +10,10 @@ line=$(/Users/michaelbrandt/personal/Bravissimo/scripts/claude/xcode-queue-statu
 cwd=$(jq -r '.workspace.current_dir // .cwd // empty' <<<"$input" 2>/dev/null)
 branch=$(git -C "${cwd:-.}" branch --show-current 2>/dev/null)
 [[ -n $branch ]] && line="\033[0;32m${branch}\033[0m · ${line}"
-if [[ $usage =~ \"pct\":([0-9.]+) ]]; then
-  printf "\033[0;35mpersonal\033[0m · %b · 5h %.0f%%\n" "$line" "${BASH_REMATCH[1]}"
-else
-  printf "\033[0;35mpersonal\033[0m · %b\n" "$line"
-fi
+# Every usage window Claude Code reports (5h, 7d; either can be absent): yellow from 80%, red from 90%.
+while read -r label pct; do
+  [[ -n $pct ]] || continue
+  color=""; (( pct >= 80 )) && color="\033[0;33m"; (( pct >= 90 )) && color="\033[0;31m"
+  line+=" · ${color}${label} ${pct}%${color:+\033[0m}"
+done < <(jq -r '.rate_limits // {} | [["5h", .five_hour], ["7d", .seven_day]][] | select(.[1].used_percentage != null) | "\(.[0]) \(.[1].used_percentage | round)"' <<<"$input" 2>/dev/null)
+printf "\033[0;35mpersonal\033[0m · %b\n" "$line"
