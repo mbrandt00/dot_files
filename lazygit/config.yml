@@ -402,7 +402,14 @@ os:
 disableStartupPopups: false
 # User-configured commands that can be invoked from within Lazygit
 # See https://github.com/jesseduffield/lazygit/blob/master/docs/Custom_Command_Keybindings.md
-customCommands: []
+customCommands:
+  # o on a branch: open its existing MR/PR, else the create page (GitLab via glab, GitHub via gh).
+  # Replaces the built-in createPullRequest, which only ever opens the create page.
+  - key: o
+    context: localBranches
+    command: ~/.config/lazygit/open-pr.sh {{.SelectedLocalBranch.Name | quote}}
+    description: Open the branch's MR/PR, or create one
+    output: log
 # See https://github.com/jesseduffield/lazygit/blob/master/docs/Config.md#custom-pull-request-urls
 services: {}
 # What to do when opening Lazygit outside of a git repo.
