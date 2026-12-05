@@ -7,8 +7,8 @@ dry=0 msgout=0
 for a in "$@"; do case $a in -n) dry=1 ;; -m) msgout=1 ;; esac; done
 sent=0 skipped=()
 
-while IFS=$'\t' read -r pane label cmd mode state; do
-  [[ $cmd =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue   # Claude shows as its version number
+while IFS=$'\t' read -r pane label claude mode state; do
+  [ "$claude" = 1 ] || continue   # @is_claude (tmux.conf): Claude shows as its version number
   [ "$mode" = 1 ] && { skipped+=("$label (copy mode)"); continue; }
   case $state in working|blocked) skipped+=("$label ($state)"); continue ;; esac
 
@@ -24,7 +24,7 @@ while IFS=$'\t' read -r pane label cmd mode state; do
   sleep 0.3   # let the slash-command menu settle before Enter
   tmux send-keys -t "$pane" Enter
   sent=$((sent+1))
-done < <(tmux list-panes -a -F $'#{pane_id}\t#{session_name}:#{window_index}.#{pane_index}\t#{pane_current_command}\t#{pane_in_mode}\t#{@claude_state}')
+done < <(tmux list-panes -a -F $'#{pane_id}\t#{session_name}:#{window_index}.#{pane_index}\t#{E:@is_claude}\t#{pane_in_mode}\t#{@claude_state}')
 
 msg="renamed $sent Claude pane(s)"
 [ ${#skipped[@]} -gt 0 ] && msg+="; skipped: $(IFS=,; echo "${skipped[*]}")"

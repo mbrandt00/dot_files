@@ -3,9 +3,9 @@
 # session's worktree when there is none. -Z keeps a zoomed window zoomed on the pane it lands on.
 # Usage (from tmux.conf): run-shell "editor-toggle.sh PANE DIR"
 pane=$1 dir=$2
-panes=$(tmux list-panes -t "$pane" -F '#{pane_id} #{pane_current_command}')
+panes=$(tmux list-panes -t "$pane" -F '#{pane_id} #{pane_current_command} #{E:@is_claude}')
 nvim=$(awk '$2 == "nvim" {print $1; exit}' <<<"$panes")
-claude=$(awk '$2 ~ /^[0-9]+\.[0-9]+\.[0-9]+$/ {print $1; exit}' <<<"$panes")
+claude=$(awk '$3 == 1 {print $1; exit}' <<<"$panes")
 real_claude=$claude
 # Without a Claude pane, nvim flips back to the window's first other pane.
 [[ -z $claude ]] && claude=$(awk -v n="$nvim" '$1 != n {print $1; exit}' <<<"$panes")

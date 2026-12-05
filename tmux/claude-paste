@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Paste a tmux buffer into a Claude Code input box, safely: never into a pane that is no longer
+# Claude (a shell would run the text) or one at a permission prompt (Enter would answer it).
+# Leaves copy mode first and uses bracketed paste, so newlines stay in the prompt.
+# Used by revdiff-popup and nvim's <leader>k/K (nvim/lua/claude-send.lua).
+#
+# Usage: claude-paste [--submit] PANE BUFFER
+#   PANE: the Claude pane, or any pane in its window (the window's first Claude pane is used)
+#   --submit: press Enter after pasting
+# Exit: 0 pasted (and the Claude pane selected), 2 no Claude pane, 3 Claude is at a permission
+# prompt. On 2 and 3 the text stays in BUFFER, for prefix+] by hand.
+set -u
+submit=""
+[[ ${1:-} == --submit ]] && { submit=1; shift; }
+pane=$1 buf=$2
+fmt='#{pane_id} #{E:@is_claude} #{pane_in_mode} #{@claude_state}'
+
+read -r id claude mode state < <(tmux display-message -p -t "$pane" "$fmt" 2>/dev/null)
+if [[ ${claude:-0} != 1 ]]; then
+  read -r id claude mode state < <(tmux list-panes -t "$pane" -F "$fmt" 2>/dev/null | awk '$2 == 1 {print; exit}')
+fi
+[[ ${claude:-0} == 1 ]] || exit 2
+[[ ${state:-} == blocked ]] && exit 3
+
+[[ $mode == 1 ]] && tmux send-keys -t "$id" -X cancel
+tmux paste-buffer -p -b "$buf" -t "$id"
+if [[ -n $submit ]]; then
+  sleep 0.15 # let the paste land before Enter submits it
+  tmux send-keys -t "$id" Enter
+fi
+tmux select-pane -Z -t "$id"

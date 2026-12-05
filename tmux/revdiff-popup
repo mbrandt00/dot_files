@@ -47,12 +47,8 @@ if [[ ! -s $out ]]; then rm -f "$out"; exit 0; fi
 
 tmux set-buffer -b revdiff "Address my revdiff annotations in $out (reviewed: $what in $root)."
 
-# The Claude pane in the reviewed pane's window: its command is the version number.
-target=$(tmux list-panes -t "$pane" -F '#{pane_id} #{pane_current_command}' |
-  awk '$2 ~ /^[0-9]+\.[0-9]+\.[0-9]+$/ {print $1; exit}')
-if [[ -n $target && $(tmux show -wv -t "$target" @claude_state 2>/dev/null) != blocked ]]; then
-  tmux paste-buffer -p -b revdiff -t "$target"
-  tmux select-pane -t "$target"
+# Into the window's Claude input box, without Enter (claude-paste skips a permission prompt).
+if "$(dirname "$self")/claude-paste" "$pane" revdiff; then
   say "notes pasted into Claude. Enter sends them" 6000
 else
   say "annotations saved. prefix+] in the Claude pane pastes the hand-off" 6000

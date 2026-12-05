@@ -12,46 +12,24 @@ local function tmux(args, stdin)
   return res.code == 0 and vim.trim(res.stdout or "") or nil, res.stderr
 end
 
--- Claude Code's process name is its version, e.g. 2.1.4 (same rule as editor-toggle.sh).
-local function is_claude(cmd) return cmd and cmd:match "^%d+%.%d+%.%d+$" ~= nil end
-
-local function pane_info(pane)
-  local out = tmux { "display", "-p", "-t", pane, "#{pane_id}\t#{pane_current_command}\t#{pane_in_mode}\t#{@claude_state}" }
-  if not out then return end
-  local id, cmd, in_mode, state = unpack(vim.split(out, "\t"))
-  return { id = id, cmd = cmd, in_mode = in_mode == "1", state = state }
-end
-
-local function claude_pane()
-  local pane = vim.env.CLAUDE_PANE
-  if pane and pane ~= "" then
-    local info = pane_info(pane)
-    if info and is_claude(info.cmd) then return info end
-  end
-  local panes = tmux { "list-panes", "-t", vim.env.TMUX_PANE or "", "-F", "#{pane_id} #{pane_current_command}" }
-  for line in (panes or ""):gmatch "[^\n]+" do
-    local id, cmd = line:match "^(%S+) (%S+)$"
-    if is_claude(cmd) then return pane_info(id) end
-  end
-end
+-- tmux/claude-paste does the checks and the paste; it exits 2 with no Claude pane, 3 at a prompt.
+local PASTE = vim.fn.expand "~/.config/tmux/claude-paste"
+local FAILED = {
+  [2] = "No Claude running in this window. Saved to tmux buffer " .. BUF,
+  [3] = "Claude is at a permission prompt. Saved: prefix+] in its pane pastes it",
+}
 
 local function send(text, submit)
   if not vim.env.TMUX then return vim.notify("Not inside tmux", vim.log.levels.ERROR) end
   tmux({ "load-buffer", "-b", BUF, "-" }, text)
-  local p = claude_pane()
-  if not p then
-    return vim.notify("No Claude running in this window. Saved to tmux buffer " .. BUF, vim.log.levels.WARN)
-  end
-  if p.state == "blocked" then
-    return vim.notify("Claude is at a permission prompt. Saved: prefix+] in its pane pastes it", vim.log.levels.WARN)
-  end
-  if p.in_mode then tmux { "send-keys", "-t", p.id, "-X", "cancel" } end -- leave copy mode first
-  -- -p: bracketed paste, so newlines stay in the prompt instead of submitting it early.
-  tmux { "paste-buffer", "-p", "-b", BUF, "-t", p.id }
-  vim.defer_fn(function()
-    if submit then tmux { "send-keys", "-t", p.id, "Enter" } end
-    tmux { "select-pane", "-Z", "-t", p.id }
-  end, 150)
+  local pane = vim.env.CLAUDE_PANE
+  if not pane or pane == "" then pane = vim.env.TMUX_PANE end
+  local argv = submit and { PASTE, "--submit", pane, BUF } or { PASTE, pane, BUF }
+  vim.system(argv, {}, function(res)
+    if res.code == 0 then return end
+    local msg = FAILED[res.code] or ("claude-paste failed: " .. res.code)
+    vim.schedule(function() vim.notify(msg, vim.log.levels.WARN) end)
+  end)
 end
 
 local function diagnostics(s, e)
