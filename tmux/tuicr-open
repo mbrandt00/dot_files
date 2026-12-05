@@ -19,13 +19,13 @@ fi
 iid=$(glab mr view -F json 2>/dev/null | jq -r '.iid // empty' 2>/dev/null)
 
 # The server window can outlive the "server" session (it stays linked in blake_street), so look for the window.
-if [[ -n "$iid" && -n $(~/.config/tmux/server-window.sh) ]]; then
+if [[ -n "$iid" && -n $(~/.config/tmux/server window) ]]; then
   here=$(git rev-parse --show-toplevel)
   server=$(tmux show -gv @server_path 2>/dev/null)
   if [[ -n $server && $server != "$here" ]]; then
     read -r -n1 -p "Server is on ${server##*/}. Move it to !$iid (${here##*/})? [y/N] " answer
     echo
-    [[ $answer == [yY] ]] && tmux run-shell -b "$HOME/.local/bin/server-switch '$here'"
+    [[ $answer == [yY] ]] && tmux run-shell -b "$HOME/.config/tmux/server switch '$here'"
   fi
 fi
 

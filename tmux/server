@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# The blake-street dev server (mise dev) in tmux: one window running server-start.sh (its own file:
+# the window is found by that name), linked into the blake_street session as a tab.
+#
+#   server window                      print the server window's id; nothing if there is none
+#   server link                        link the window into blake_street (idempotent), print its id
+#   server status                      status-bar light: icon + branch, green running, red stopped
+#   server switch [-f] TARGET          move mise dev to a checkout (path | mr:N | branch, creating the
+#                                      worktree with wt), or start it; -f restarts even if already there
+#   server menu [--info] DIR CLIENT    prefix+S: go to the server, or offer to move it to DIR's checkout;
+#                                      --info (status-bar click): branch, path and actions
+#   server goto CLIENT                 show the server's tab (blake_street, else whichever session has it)
+# Invoked as server-switch (~/.local/bin), it runs `server switch`.
+set -u
+MAIN=${SERVER_MAIN:-$HOME/work/blake-street}
+SESSION=${SERVER_SESSION:-blake_street}
+START=${SERVER_START:-$HOME/.config/tmux/server-start.sh}
+self=$(realpath "$0")
+
+window_id() { tmux list-panes -a -F '#{window_id} #{pane_start_command}' | awk '/server-start\.sh/{print $1; exit}'; }
+name() { local b; b=$(git -C "$1" branch --show-current 2>/dev/null); echo "${b:-${1##*/}}"; }
+# running, stopped (mise dev exited or the pane is dead), or empty when unknown
+state() {
+  local s; s=$(tmux show -gv @server_state 2>/dev/null)
+  [[ $(tmux list-panes -t "$1" -F '#{pane_dead}') == *1* ]] && s=stopped
+  echo "$s"
+}
+
+link() {
+  local id; id=$(window_id)
+  [[ -n $id ]] || return 0
+  if tmux has-session -t "=$SESSION" 2>/dev/null; then
+    tmux list-windows -t "=$SESSION" -F '#{window_id}' | grep -qx "$id" || tmux link-window -d -s "$id" -t "=$SESSION:"
+  fi
+  echo "$id"
+}
+
+status() {
+  local id path label icon
+  id=$(window_id)
+  [[ -n $id ]] || return 0
+  path=$(tmux show -gv @server_path 2>/dev/null)
+  label=$(name "$path")
+  # Linear branches shorten to the ticket id; others are cut to fit beside pueue.
+  if [[ $label =~ ^(bs-[0-9]+) ]]; then label=${BASH_REMATCH[1]}; else label=${label:0:20}; fi
+  icon=$(printf '')
+  if [[ $(state "$id") == stopped ]]; then echo "#[fg=red]$icon $label"; else echo "#[fg=green]$icon $label"; fi
+}
+
+switch() {
+  local force="" target dir id
+  [[ ${1:-} == -f ]] && { force=1; shift; }
+  target=${1:?usage: server switch [-f] <worktree path | mr:N | branch>}
+  if [[ -d $target ]]; then
+    dir=$(git -C "$target" rev-parse --show-toplevel) || return 1
+  else
+    dir=$(wt -C "$MAIN" switch "$target" --no-cd --format json | jq -r '.path // empty')
+    [[ -n $dir ]] || { echo "server: wt could not resolve $target" >&2; return 1; }
+  fi
+  # The server window may outlive the "server" session (it stays linked in blake_street).
+  id=$(link)
+  if [[ -z $id ]]; then
+    tmux new-session -d -s server -n server -c "$dir" "$START" "$dir"
+    tmux set -w -t '=server:' remain-on-exit on
+    link >/dev/null
+    return 0
+  fi
+  if [[ -z $force && $(tmux show -gv @server_path 2>/dev/null) == "$dir" && $(tmux show -gv @server_state 2>/dev/null) == running ]]; then
+    echo "server: already running in ${dir##*/}"
+    return 0
+  fi
+  # Stop mise dev with Ctrl-C so sst shuts down cleanly, then restart the pane in the new checkout.
+  if [[ $(tmux show -gv @server_state 2>/dev/null) == running ]]; then
+    tmux send-keys -t "$id" C-c
+    for _ in $(seq 20); do
+      [[ $(tmux show -gv @server_state 2>/dev/null) == stopped ]] && break
+      sleep 0.5
+    done
+  fi
+  tmux respawn-pane -k -t "$id" -c "$dir" "$START" "$dir"
+  tmux display-message "server → ${dir##*/}"
+}
+
+goto() {
+  local client=$1 id s=$SESSION
+  id=$(link)
+  [[ -n $id ]] || return 0
+  tmux has-session -t "=$s" 2>/dev/null || s=$(tmux display -p -t "$id" '#{session_name}')
+  tmux switch-client -c "$client" -t "=$s" \; select-window -t "=$s:$id"
+}
+
+menu() {
+  local info="" dir client here ours=1 id server moveable="" st branch x=C y=C items
+  [[ ${1:-} == --info ]] && { info=1 x=R y=S; shift; }
+  dir=$1 client=$2
+  here=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)
+  # Only blake-street checkouts share the main checkout's git dir; other windows just jump.
+  if [[ -z $here || $(git -C "$here" rev-parse --path-format=absolute --git-common-dir) != "$MAIN/.git" ]]; then
+    here=$MAIN ours=""
+  fi
+  show() { tmux display-menu -c "$client" -x "$x" -y "$y" "$@"; }
+
+  id=$(window_id)
+  if [[ -z $id ]]; then
+    if [[ -n $info ]]; then
+      show -T " Server not running " "Start server in $(name "$here")" s "run-shell -b \"'$self' switch '$here'\""
+    else
+      switch "$here" && goto "$client"
+    fi
+    return 0
+  fi
+
+  server=$(tmux show -gv @server_path 2>/dev/null)
+  [[ -n $ours && $server != "$here" ]] && moveable=1
+  if [[ -z $info ]]; then
+    if [[ -z $moveable ]]; then
+      goto "$client"
+    else
+      show -T " Server is on $(name "$server") " \
+        "Go to server" g "run-shell -b \"'$self' goto '$client'\"" \
+        "Move server here ($(name "$here"))" m "run-shell -b \"'$self' switch '$here'\""
+    fi
+    return 0
+  fi
+
+  st=$(state "$id")
+  branch=$(name "$server")
+  items=(
+    "-Branch  $branch" "" ""
+    "-Path    ${server/#"$HOME"/\~}" "" ""
+    ""
+    "Go to server" g "run-shell -b \"'$self' goto '$client'\""
+  )
+  [[ -n $moveable ]] && items+=("Move server here ($(name "$here"))" m "run-shell -b \"'$self' switch '$here'\"")
+  items+=("Restart" r "run-shell -b \"'$self' switch -f '$server'\"")
+  [[ $st == running ]] && items+=("Stop" s "send-keys -t '$id' C-c")
+  items+=("" "Copy branch name" c "run-shell \"printf %s '$branch' | pbcopy\" ; display-message 'copied $branch'")
+  show -T " Dev server · ${st:-running} " -- "${items[@]}"
+}
+
+if [[ ${0##*/} == server-switch ]]; then
+  cmd=switch
+else
+  cmd=${1:-}
+  shift || true
+fi
+case $cmd in
+  window) window_id ;;
+  link | status | switch | goto | menu) "$cmd" "$@" ;;
+  *) sed -n '4,13p' "$self" >&2; exit 2 ;;
+esac
