@@ -63,7 +63,7 @@ def main():
             "#{session_name}:#{window_index}",
             "#{@claude_state}",
             "#{window_name}",
-            "#{?@claude_worktree,#{@claude_worktree},#{pane_current_path}}",
+            "#{E:@here}",
         ]
     )
     # Start every query at once; the slowest (ps) sets the wall time.

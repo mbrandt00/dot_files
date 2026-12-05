@@ -13,7 +13,7 @@ if [[ $target == job:* ]]; then
   pueue log "$id" --lines 40 2>/dev/null | tail -40
   exit 0
 fi
-dir=$(tmux display -p -t "$target" '#{?@claude_worktree,#{@claude_worktree},#{pane_current_path}}')
+dir=$(tmux display -p -t "$target" '#{E:@here}')
 
 pueue status --json 2>/dev/null | "$(dirname "$0")/claude-window-queue.py" "$dir" || echo "Queue: pueue unavailable"
 

@@ -124,7 +124,7 @@ if vim.env.TMUX and vim.env.TMUX_PANE then
   local function tmux(...) return vim.trim(vim.fn.system(vim.list_extend({ "tmux" }, { ... }))) end
   local function target()
     local pane = vim.env.TMUX_PANE
-    local dir = tmux("display", "-p", "-t", pane, "#{?@claude_worktree,#{@claude_worktree},#{pane_current_path}}")
+    local dir = tmux("display", "-p", "-t", pane, "#{E:@here}")
     return pane, dir, tmux("display", "-p", "#{client_name}")
   end
   local bin = vim.fn.expand "~/.config/tmux/"
