@@ -71,7 +71,9 @@ Sims named after a worktree that worktree-cleanup removed are dead too: `xcrun s
 
 ## Unattended sweep (launchd)
 
-`~/Library/LaunchAgents/com.michaelbrandt.derived-data-prune.plist` runs the **orphan + aborted sweep only**, weekly, logging to `~/Library/Logs/derived-data-prune.log`.
+`~/Library/LaunchAgents/com.michaelbrandt.derived-data-prune.plist` runs, weekly, the **orphan + aborted sweep**, then **`dedupe-source-packages.sh --apply`**, logging both to `~/Library/Logs/derived-data-prune.log`.
+
+The dedupe shares the identical `SourcePackages/` copies (about 3 GB per Bravissimo root) through APFS clones with `jdupes -B` (`brew install jdupes`; skipped if missing, or while any `xcodebuild` runs). Paths, mtimes and build settings are unchanged, so builds are unaffected apart from one ~3 s relink per root. First run, 2026-12-04: 27.4 GB freed across 12 roots in 6 min. Run it by hand without `--apply` to see how much it would share.
 
 ```bash
 launchctl list | grep derived-data              # is it loaded?
