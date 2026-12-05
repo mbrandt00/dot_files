@@ -3,7 +3,7 @@
 # window runs (Claude, its agents and tools, plus its build-queue job, which pueue runs outside the
 # pane and is matched by worktree), its queue job (building / queued #n / held, and for how long),
 # the branch and a preview. Dot = whose turn: red permission prompt, yellow your turn.
-# The preview shows the window's queue picture (claude-window-preview.sh), then its last lines.
+# The preview shows the window's queue picture, then its last lines (claude-windows-rows.py --preview).
 # Each window's build-queue jobs sit under it (└ #id lane state), jobs with no window at the bottom,
 # and a live line above the list sums up each lane. Enter on a job jumps to its window; the preview
 # shows the job's log.
@@ -74,7 +74,7 @@ pick=$(rows | fzf --ansi --delimiter=$'\t' --with-nth=2 --no-sort --reverse --po
   --listen="127.0.0.1:$port" \
   --bind="s:execute-silent($self --cycle-sort)+transform-header($self --header)+reload($self --rows)" \
   --bind='/:show-input+unbind(j,k,g,G,q,r,s,p)' \
-  --preview="$here/claude-window-preview.sh {1}" --preview-window=down,55%) || exit 0
+  --preview="$here/claude-windows-rows.py --preview {1}" --preview-window=down,55%) || exit 0
 # A job row (job:<id>:<window>) jumps to the window that owns the job; one with no window stays put.
 target=${pick%%$'\t'*}
 [[ $target == job:* ]] && target=${target#job:*:}

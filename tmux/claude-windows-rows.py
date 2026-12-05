@@ -3,6 +3,7 @@
 memory of everything it runs (its panes' process trees plus its pueue job, matched by worktree),
 queue state, window name and branch. Four subprocesses in total, so it can refresh every 2 s.
 Usage: claude-windows-rows.py <sort mode: cpu|mem|window|mac|branch> [--keep-order]
+       claude-windows-rows.py --preview <session:window | job:<id>:<session:window>>
 Sorting writes the resulting window order to ORDER_FILE; --keep-order (the live refresh) reuses it,
 so numbers update in place and rows only move on an explicit sort. New windows go to the end."""
 
@@ -54,7 +55,97 @@ def ago(ts, now):
     return f"{m // 60}h{m % 60:02d}m" if m >= 60 else f"{m}m"
 
 
+ACTIVE = ("Running", "Queued", "Stashed", "Paused")
+LOG_HEADERS = ("Task", "Command", "Path", "Label", "Status", "Start", "End", "─", "output:")
+
+
+def task_state(t):
+    return next(iter(t["status"]))
+
+
+def task_label(t, width=None):
+    text = t.get("label") or t["command"]
+    return text[:width] if width else text
+
+
+def queue_picture(worktree, tasks, now):
+    """The preview's queue part: the worktree's jobs, their place in line, what is ahead of them,
+    and a running build's last log lines."""
+
+    def short(path):
+        return path.rsplit("/", 1)[-1]
+
+    def queued_in(group):
+        waiting = [o for o in tasks if o["group"] == group and task_state(o) == "Queued"]
+        return sorted(waiting, key=lambda o: (-o["priority"], o["id"]))
+
+    def last_log_lines(task_id, n=5):
+        out = run("pueue", "log", str(task_id), "--lines", str(n))
+        lines = [l for l in out.splitlines() if l.strip() and not l.startswith(LOG_HEADERS)]
+        return lines[-n:]
+
+    mine = sorted((t for t in tasks if t["path"] == worktree and task_state(t) in ACTIVE), key=lambda t: t["id"])
+    print(f"{B}Queue{R} {D}{short(worktree)}{R}")
+    if not mine:
+        print(f"  {D}no jobs in the queue{R}")
+    for t in mine:
+        s, group, tid, prio = task_state(t), t["group"], t["id"], t["priority"]
+        if s == "Running":
+            print(f"  {M}{B}#{tid} building{R} in {group} for {ago(t['status']['Running']['start'], now)} · prio {prio}")
+            print(f"    {task_label(t, 90)}")
+            for line in last_log_lines(tid):
+                print(f"    {D}{line[:110]}{R}")
+            continue
+        running = [o for o in tasks if o["group"] == group and task_state(o) == "Running"]
+        queued = queued_in(group)
+        if s == "Queued":
+            pos = queued.index(t)
+            ahead = running + queued[:pos]
+            print(f"  {M}#{tid} queued #{pos + 1}{R} in {group} for {ago(t['created_at'], now)} · prio {prio}")
+        else:
+            ahead = running + queued
+            word = "held" if s == "Stashed" else "paused"
+            print(
+                f"  {M}#{tid} {word}{R} in {group} for {ago(t['created_at'], now)} · prio {prio} "
+                f"{D}(starts only when released){R}"
+            )
+        print(f"    {task_label(t, 90)}")
+        if not ahead:
+            print(f"    {D}nothing ahead of it in {group}{R}")
+            continue
+        print(f"    {D}ahead of it:{R}")
+        for o in ahead[:5]:
+            what = "building" if task_state(o) == "Running" else "queued"
+            print(f"      #{o['id']} {what:<8} {D}{short(o['path'])}{R} · {task_label(o, 60)}")
+
+
+def preview(target):
+    """Preview pane: a job row shows the job and its log; a window shows its queue picture, then
+    its last lines."""
+    try:
+        tasks = json.loads(run("pueue", "status", "--json"))["tasks"]
+    except (ValueError, KeyError):
+        tasks = None
+    if target.startswith("job:"):
+        tid = target.split(":")[1]
+        t = (tasks or {}).get(tid)
+        if t:
+            print(f"{B}#{t['id']} {t['group']} · {task_state(t)}{R}\n{task_label(t)}\n{t['path']}\n")
+        print("\n".join(run("pueue", "log", tid, "--lines", "40").splitlines()[-40:]))
+        return
+    worktree = run("tmux", "display", "-p", "-t", target, "#{E:@here}").strip()
+    if tasks is None:
+        print("Queue: pueue unavailable")
+    else:
+        queue_picture(worktree, list(tasks.values()), dt.datetime.now(dt.UTC))
+    print(f"\n{B}Window{R}")
+    lines = [l for l in run("tmux", "capture-pane", "-ep", "-t", target).splitlines() if l.strip()]
+    print("\n".join(lines[-30:]))
+
+
 def main():
+    if sys.argv[1:2] == ["--preview"]:
+        return preview(sys.argv[2])
     mode = sys.argv[1] if len(sys.argv) > 1 else "mac"
     keep = "--keep-order" in sys.argv[2:]
     now = dt.datetime.now(dt.UTC)
