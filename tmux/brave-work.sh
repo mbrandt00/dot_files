@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
-# Open URLs in Brave's Work profile ("Default" directory; Personal is "Profile 2").
-open -na "Brave Browser" --args --profile-directory=Default "$@"
+# Brave's Work profile, as a single-command $BROWSER (mise sso, glab, the artifact-pages skill).
+exec "$(dirname "$(realpath "$0")")/brave-open" --work "$@"
