@@ -19,3 +19,5 @@ palette = 12=#45707a
 palette = 13=#945e80
 palette = 14=#4c7a5d
 palette = 15=#654735
+# 236: a soft surface one step from the background, for selected rows in TUIs (pui).
+palette = 236=#e9dfc2
