@@ -8,5 +8,4 @@ return {
     end,
   },
   "junegunn/vim-peekaboo",
-  "edluffy/hologram.nvim",
 }

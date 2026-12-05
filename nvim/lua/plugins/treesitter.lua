@@ -1,6 +1,6 @@
 -- nvim-treesitter's main branch (Neovim 0.12+) only installs parsers and queries;
 -- highlighting, folding and selection are Neovim built-ins and are switched on here.
--- Parsers build with tree-sitter-cli (brew install tree-sitter-cli).
+-- Parsers build with tree-sitter-cli (from mise: tree-sitter in ~/.config/mise/config.toml).
 local parsers = {
   "ruby",
   "lua",

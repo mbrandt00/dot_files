@@ -1,7 +1,8 @@
--- Deno (Supabase Edge Functions and other Deno projects). Attaches only when a deno.json,
--- deno.jsonc or deno.lock is closer to the file than any npm/yarn/pnpm/bun project root.
+-- Deno (Supabase Edge Functions and other Deno projects). Merged over nvim-lspconfig's denols.
+-- Attaches only when a deno.json, deno.jsonc or deno.lock is closer to the file than any
+-- npm/yarn/pnpm/bun project root, so it never runs beside ts_ls (lspconfig's own root_dir
+-- ignores npm roots).
 return {
-  cmd = { "deno", "lsp" },
   workspace_required = true,
   root_dir = function(bufnr, on_dir)
     local deno_root = vim.fs.root(bufnr, { "deno.json", "deno.jsonc", "deno.lock" })
@@ -13,13 +14,11 @@ return {
   end,
   settings = {
     deno = {
-      enable = true,
       lint = true,
       unstable = true,
       suggest = {
         imports = {
           hosts = {
-            ["https://deno.land"] = true,
             ["https://cdn.nest.land"] = true,
             ["https://crux.land"] = true,
           },
