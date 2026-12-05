@@ -41,6 +41,7 @@ RENUDGE_TURNS = 15
 MIN_DAYS_AGE_MS = 12 * 3600 * 1000  # a late-night session past midnight is not "days"
 
 RENAME_TOOL = "mcp__ccd_session_mgmt__set_session_title"
+MOVE_TOOL = "mcp__ccd_sidebar__move_sessions"  # sidebar-file-check.py reads turn_filed
 PLAN_TOOL = "ExitPlanMode"
 
 HOME = os.path.expanduser("~")
@@ -123,12 +124,25 @@ def is_user_turn(entry):
     return False
 
 
+def is_slash_command(entry):
+    """A slash command the user typed (/simplify, /review): it starts a new turn for sidebar filing,
+    though is_user_turn leaves it out of the title counts."""
+    if entry.get("type") != "user" or entry.get("isMeta"):
+        return False
+    content = entry.get("message", {}).get("content")
+    if isinstance(content, list):
+        content = " ".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+    return isinstance(content, str) and REMINDER_RE.sub("", content).strip().startswith("<command-name>")
+
+
 def read_transcript(path):
-    """Return user-turn times, rename times, this turn's tool names, last context size."""
+    """Return user-turn times, rename times, this turn's tool names, whether this turn renamed
+    and filed the session, last context size. sidebar-file-check.py uses it too."""
     user_turns = []  # ms of each real user message
     rename_times = []  # ms of each set_session_title on "self"
     turn_tools = set()  # tool names used since the last user message
     turn_renamed = False
+    turn_filed = False  # move_sessions on "self" since the last user message
     context_tokens = 0
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
@@ -139,11 +153,13 @@ def read_transcript(path):
             except ValueError:
                 continue
             ts = iso_to_ms(entry.get("timestamp"))
+            if is_slash_command(entry):
+                turn_filed = False
             if is_user_turn(entry):
                 if ts:
                     user_turns.append(ts)
                 turn_tools = set()
-                turn_renamed = False
+                turn_renamed = turn_filed = False
                 continue
             if entry.get("type") != "assistant":
                 continue
@@ -171,11 +187,14 @@ def read_transcript(path):
                     turn_renamed = True
                     if ts:
                         rename_times.append(ts)
+                if name == MOVE_TOOL and "self" in ((block.get("input") or {}).get("session_ids") or []):
+                    turn_filed = True
     return {
         "user_turns": user_turns,
         "rename_times": rename_times,
         "turn_tools": turn_tools,
         "turn_renamed": turn_renamed,
+        "turn_filed": turn_filed,
         "context_tokens": context_tokens,
     }
 

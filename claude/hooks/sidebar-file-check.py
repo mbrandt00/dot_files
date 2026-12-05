@@ -14,6 +14,7 @@ Exits 0 (allow stop) when:
 - the current turn already filed the session.
 """
 
+import importlib.util
 import json
 import os
 import sys
@@ -26,52 +27,14 @@ SECTIONS = {
     "Stale": "cg-26b577ba-ba6e-4c5a-98dc-6bdb6755eaa6",
 }
 
-MOVE_TOOL = "mcp__ccd_sidebar__move_sessions"
-
-PERSONAL_DIR = os.path.realpath(os.path.expanduser("~/personal"))
-
-
-def started_in_personal(data):
-    start = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or ""
-    start = os.path.realpath(start)
-    return start == PERSONAL_DIR or start.startswith(PERSONAL_DIR + os.sep)
-
-
-def is_real_user_message(entry):
-    if entry.get("type") != "user" or entry.get("isMeta"):
-        return False
-    content = entry.get("message", {}).get("content")
-    if isinstance(content, str):
-        return True
-    if isinstance(content, list):
-        return not any(
-            b.get("type") == "tool_result" for b in content if isinstance(b, dict)
-        )
-    return False
-
-
-def filed_this_turn(path):
-    filed = False
-    with open(path, encoding="utf-8") as fh:
-        for line in fh:
-            try:
-                entry = json.loads(line)
-            except ValueError:
-                continue
-            if is_real_user_message(entry):
-                filed = False
-                continue
-            if entry.get("type") != "assistant":
-                continue
-            for block in entry.get("message", {}).get("content", []) or []:
-                if not isinstance(block, dict) or block.get("type") != "tool_use":
-                    continue
-                if block.get("name") != MOVE_TOOL:
-                    continue
-                ids = (block.get("input") or {}).get("session_ids") or []
-                if "self" in ids:
-                    filed = True
-    return filed
+# One transcript reader for both desktop Stop hooks: session-title-sync.py's (it skips
+# system reminders, compaction summaries and event notices when finding the user's turns).
+_spec = importlib.util.spec_from_file_location(
+    "session_title_sync", os.path.join(os.path.dirname(os.path.realpath(__file__)), "session-title-sync.py")
+)
+title_sync = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(title_sync)
+MOVE_TOOL = title_sync.MOVE_TOOL
 
 
 def main():
@@ -83,13 +46,13 @@ def main():
         return 0
     if os.environ.get("CLAUDE_CODE_ENTRYPOINT") != "claude-desktop":
         return 0
-    if not started_in_personal(data):
+    if not title_sync.started_in_personal(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd")):
         return 0
     path = data.get("transcript_path")
     if not path or not os.path.exists(path):
         return 0
     try:
-        if filed_this_turn(path):
+        if title_sync.read_transcript(path)["turn_filed"]:
             return 0
     except OSError:
         return 0

@@ -42,17 +42,17 @@ The sidebar has exactly five sections, in this order:
 | **Done** | Finished. This run archives these. |
 | **Stale** | Was in Later and idle for more than 7 days. Only this skill files here. |
 
-Sessions file themselves between cleanups. A hook in `~/.claude/settings.json`
-moves a session to Needs you on a permission prompt. A Stop hook (`~/.claude/hooks/sidebar-file-check.py`, which
-holds the section ids) makes each session file itself before its turn ends.
+Sessions file themselves between cleanups: a Stop hook (`~/.claude/hooks/sidebar-file-check.py`,
+which holds the section ids) makes each session file itself before its turn ends. Nothing moves
+a session on a permission prompt; the tmux tab turns red instead.
 The global `~/.claude/CLAUDE.md` "Sidebar filing" section has the rule. So
 this skill mostly catches drift: a session whose PR merged while it sat idle,
 or one that never re-filed.
 
 Do not add sections. If a section is missing or renamed, recreate it by the
-name above and update the ids in `sidebar-file-check.py`, in the hooks in
-`~/.claude/settings.json`, and tell the user. If an extra section exists,
-propose moving its sessions into the four and deleting it.
+name above, update its id in `sidebar-file-check.py` (the only place ids are
+written down), and tell the user. If an extra section exists, propose moving
+its sessions into the five and deleting it.
 
 ## Step 2: gather every session
 
