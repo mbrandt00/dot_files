@@ -2,7 +2,7 @@
 # revdiff floating over the pane (tmux/float: stays in that window, prefix keys still work).
 #   prefix+v  --tree       uncommitted work (working tree, including new files)
 #   prefix+V  --branch     everything since the branch left its base (review-base,
-#                          shared with tuicr and nvim), committed or not
+#                          shared with nvim), committed or not
 #   prefix+C-v --group [N] the next group of a grouped review that Claude planned (revdiff-group);
 #                          N opens that group. When every group is reviewed: a menu to reopen one.
 # Notes left in it are sent to the window's Claude (pasted, then Enter) unless Claude is at a

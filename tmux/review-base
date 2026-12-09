@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # review-base: the commit a branch review compares against, shared by revdiff
-# (prefix+V), tuicr (prefix+R) and nvim (<leader>fG, :BranchDiff).
+# (prefix+V) and nvim (<leader>fG, :BranchDiff).
 #
 # The base branch is origin's default branch (origin/HEAD), else main, else
 # master. The review base is where HEAD left it (the merge-base), so changes

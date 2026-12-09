@@ -1,4 +1,4 @@
--- Review helpers shared with tmux (prefix+v/V/r/R) and the branch-review quickfix.
+-- Review helpers shared with tmux (prefix+v/V/C-v) and the branch-review quickfix.
 -- Loaded from init.lua with require "review".
 
 -- Branch review: every hunk this branch changes since it left the base branch
@@ -6,7 +6,7 @@
 -- and gitsigns moves its base to the same point so signs, ]c, <leader>hp and the
 -- inline word diff show branch changes too. <leader>hB puts gitsigns back on the index.
 -- :BranchDiff [base] defaults to origin's default branch, then main, then master
--- (the choice is made by ~/.config/tmux/review-base, shared with revdiff and tuicr).
+-- (the choice is made by ~/.config/tmux/review-base, shared with revdiff).
 local review_base = vim.fn.expand "~/.config/tmux/review-base"
 
 -- gitsigns' global change_base/reset_base only reaches buffers opened afterwards,
@@ -74,7 +74,7 @@ vim.keymap.set("n", "<leader>hB", function()
   vim.notify "gitsigns: back to comparing against the index"
 end, { desc = "gitsigns: compare against index again" })
 
--- Review tools, same keys as tmux prefix+v/V/C-v/r/R and on the same worktree (the pane's
+-- Review tools, same keys as tmux prefix+v/V/C-v and on the same worktree (the pane's
 -- Claude worktree, else this pane's directory). Lowercase = uncommitted work,
 -- uppercase = the whole branch since it left its base (like <leader>fg / <leader>fG).
 if vim.env.TMUX and vim.env.TMUX_PANE then
@@ -89,14 +89,7 @@ if vim.env.TMUX and vim.env.TMUX_PANE then
     local pane, dir, client = target()
     vim.fn.jobstart({ bin .. "revdiff-popup", mode, pane, dir, client }, { detach = true })
   end
-  local function tuicr(...)
-    local pane, dir = target()
-    local argv = { bin .. "float", "--size", "95", pane, dir, "tuicr", "--", bin .. "tuicr-open", ... }
-    vim.fn.jobstart(argv, { detach = true })
-  end
   vim.keymap.set("n", "<leader>rv", function() revdiff "--tree" end, { desc = "revdiff: uncommitted" })
   vim.keymap.set("n", "<leader>rV", function() revdiff "--branch" end, { desc = "revdiff: branch vs base" })
   vim.keymap.set("n", "<leader>rg", function() revdiff "--group" end, { desc = "revdiff: next review group" })
-  vim.keymap.set("n", "<leader>rr", function() tuicr "--tree" end, { desc = "tuicr: uncommitted" })
-  vim.keymap.set("n", "<leader>rR", function() tuicr() end, { desc = "tuicr: branch or MR" })
 end

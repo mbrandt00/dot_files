@@ -35,7 +35,7 @@ vim.keymap.set(
 vim.keymap.set("n", "<A-q>", "<cmd>copen<CR>", { noremap = true, silent = true, desc = "Open quickfix list" })
 vim.keymap.set("n", "<A-c>", "<cmd>cclose<CR>", { noremap = true, silent = true, desc = "Close quickfix list" })
 
-require "review" -- :BranchDiff, <leader>fG/hB, and the revdiff/tuicr keys <leader>rv/rV/rr/rR
+require "review" -- :BranchDiff, <leader>fG/hB, and the revdiff keys <leader>rv/rV/rg
 
 -- black hole register mapping
 vim.api.nvim_set_keymap("n", "<leader><leader>d", '"_d', { noremap = true, silent = true })
