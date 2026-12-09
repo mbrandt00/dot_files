@@ -79,7 +79,7 @@ The scout summary on the player overview fails to generate and shows "Summary is
 
 +++ Agent notes
 
-* Throws at `lib/server/databricks-ai.ts:80`: `content` is `z.string()`, but the gateway sent an array.
+* Throws at `lib/server/llm-client.ts:80`: `content` is `z.string()`, but the gateway sent an array.
 * The array is most likely reasoning-model output. The actual response body hasn't been captured yet.
 * Suggested fix: accept `z.union([z.string(), z.array(...)])` and join the `type === 'text'` parts.
 

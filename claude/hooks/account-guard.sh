@@ -17,8 +17,10 @@ case $path in
   *) exit 0 ;;
 esac
 
-# The work org is the one the work profile is pinned to; any other org counts as personal.
-work_org=$(jq -r '.forceLoginOrgUUID // empty' "$HOME/.claude/settings.json" 2>/dev/null)
+# The work org's UUID, kept out of this public repo; any other org counts as personal.
+# Not pinned via forceLoginOrgUUID: ~/.claude/settings.json leaks into personal sessions
+# under ~ and blocks personal logins.
+work_org=$(cat "$HOME/.config/claude/private/work-org" 2>/dev/null)
 # A host that brings its own token (the desktop app) names its org in the environment.
 org=${CLAUDE_CODE_ORGANIZATION_UUID:-}
 if [ -z "$org" ]; then
