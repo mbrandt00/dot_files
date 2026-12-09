@@ -18,11 +18,6 @@
       "source": "./worktree-band"
     },
     {
-      "name": "xcode-lane-toast",
-      "description": "Toasts when the shared xcodebuild lane frees up or this session's job finishes",
-      "source": "./xcode-lane-toast"
-    },
-    {
       "name": "env-write-guard",
       "description": "Asks the person before any command or MCP call that writes to prod",
       "source": "./env-write-guard"
