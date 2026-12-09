@@ -11,3 +11,9 @@ macos-option-as-alt = left
 # Shift+Enter sends a linefeed (Ctrl+J), which Claude Code and Pi both read as
 # a newline; it survives tmux, unlike a modified Enter.
 keybind = shift+enter=text:\n
+
+# Ctrl+Shift+h/j/k/l resize tmux panes: send Alt+Shift+h/j/k/l, which tmux binds (bind -n M-H …).
+keybind = ctrl+shift+h=text:\x1bH
+keybind = ctrl+shift+j=text:\x1bJ
+keybind = ctrl+shift+k=text:\x1bK
+keybind = ctrl+shift+l=text:\x1bL
