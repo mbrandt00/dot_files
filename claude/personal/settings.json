@@ -1,0 +1,312 @@
+{
+  "permissions": {
+    "defaultMode": "auto"
+  },
+  "model": "opus",
+  "hooks": {
+    "Notification": [
+      {
+        "matcher": "permission_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/michaelbrandt/.config/claude/hooks/tmux-claude-flag.sh blocked"
+          }
+        ]
+      },
+      {
+        "matcher": "idle_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/michaelbrandt/.config/claude/hooks/tmux-claude-flag.sh idle"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "EnterWorktree",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/michaelbrandt/.config/claude/hooks/allow-linked-worktree.py"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/michaelbrandt/.config/claude/hooks/tmux-claude-flag.sh working"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; [ \"$c\" = \"$HOME/personal/Bravissimo/.git\" ] || exit 0; f=\"$(git rev-parse --show-toplevel)/scripts/premerge-hook.sh\"; [ -f \"$f\" ] || f=\"$HOME/personal/Bravissimo/scripts/premerge-hook.sh\"; [ -f \"$f\" ] && exec bash \"$f\" post-push; exit 0",
+            "if": "Bash(git push *)"
+          },
+          {
+            "type": "command",
+            "command": "c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; [ \"$c\" = \"$HOME/personal/Bravissimo/.git\" ] || exit 0; f=\"$(git rev-parse --show-toplevel)/scripts/premerge-hook.sh\"; [ -f \"$f\" ] || f=\"$HOME/personal/Bravissimo/scripts/premerge-hook.sh\"; [ -f \"$f\" ] && exec bash \"$f\" post-push; exit 0",
+            "if": "Bash(rtk git push *)"
+          },
+          {
+            "type": "command",
+            "command": "c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; [ \"$c\" = \"$HOME/personal/Bravissimo/.git\" ] || exit 0; f=\"$(git rev-parse --show-toplevel)/scripts/premerge-hook.sh\"; [ -f \"$f\" ] || f=\"$HOME/personal/Bravissimo/scripts/premerge-hook.sh\"; [ -f \"$f\" ] && exec bash \"$f\" post-push; exit 0",
+            "if": "Bash(gh pr create *)"
+          },
+          {
+            "type": "command",
+            "command": "c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; [ \"$c\" = \"$HOME/personal/Bravissimo/.git\" ] || exit 0; f=\"$(git rev-parse --show-toplevel)/scripts/premerge-hook.sh\"; [ -f \"$f\" ] || f=\"$HOME/personal/Bravissimo/scripts/premerge-hook.sh\"; [ -f \"$f\" ] && exec bash \"$f\" post-push; exit 0",
+            "if": "Bash(rtk gh pr create *)"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/michaelbrandt/.config/claude/hooks/rtk-rewrite.sh"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/michaelbrandt/.config/claude/hooks/tmux-claude-flag.sh clear"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/michaelbrandt/.config/claude/hooks/account-guard.sh personal",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/michaelbrandt/.config/claude/personal/away/away-context.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; [ \"$c\" = \"$HOME/personal/Bravissimo/.git\" ] || exit 0; f=\"$(git rev-parse --show-toplevel)/scripts/premerge-hook.sh\"; [ -f \"$f\" ] || f=\"$HOME/personal/Bravissimo/scripts/premerge-hook.sh\"; [ -f \"$f\" ] && exec bash \"$f\" session-start; exit 0",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/michaelbrandt/.config/claude/personal/relaunch/usage-stop-hook.sh"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/michaelbrandt/.config/claude/hooks/tmux-claude-flag.sh ready"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; [ \"$c\" = \"$HOME/personal/Bravissimo/.git\" ] || exit 0; f=\"$(git rev-parse --show-toplevel)/scripts/premerge-hook.sh\"; [ -f \"$f\" ] || f=\"$HOME/personal/Bravissimo/scripts/premerge-hook.sh\"; [ -f \"$f\" ] && exec bash \"$f\" stop; exit 0",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/michaelbrandt/.config/claude/hooks/tmux-claude-flag.sh working"
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "/Users/michaelbrandt/.config/claude/personal/relaunch/statusline.sh",
+    "refreshInterval": 10
+  },
+  "enabledPlugins": {
+    "codex@openai-codex": true,
+    "commit-commands@synced": false,
+    "compact-adviser@compact-adviser": false,
+    "cowork-plugin-management@synced": false,
+    "design@synced": false,
+    "desktop-commander@synced": false,
+    "dev-loop@synced": false,
+    "engineering@synced": false,
+    "env-write-guard@personal-mods": true,
+    "magic-patterns@magic-patterns": true,
+    "phonedriver@phonedriver": true,
+    "product-management@synced": false,
+    "product-tracking-skills@synced": false,
+    "revdiff@revdiff": false,
+    "secrets-guard@personal-mods": true,
+    "swift-lsp@claude-plugins-official": true,
+    "worktree-band@personal-mods": true,
+    "worktrunk@worktrunk": true
+  },
+  "extraKnownMarketplaces": {
+    "axiom-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "CharlesWiltgen/Axiom"
+      }
+    },
+    "chrome-devtools-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "ChromeDevTools/chrome-devtools-mcp"
+      }
+    },
+    "compact-adviser": {
+      "source": {
+        "source": "github",
+        "repo": "kunchenguid/compact-adviser"
+      }
+    },
+    "magic-patterns": {
+      "source": {
+        "source": "github",
+        "repo": "magicpatterns/agent-plugins"
+      }
+    },
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
+      }
+    },
+    "personal-mods": {
+      "source": {
+        "source": "directory",
+        "path": "/Users/michaelbrandt/.config/claude/personal/mods"
+      }
+    },
+    "phonedriver": {
+      "source": {
+        "source": "github",
+        "repo": "hridaya423/phonedriver"
+      }
+    },
+    "revdiff": {
+      "source": {
+        "source": "github",
+        "repo": "umputun/revdiff"
+      }
+    },
+    "swift-ios-skills": {
+      "source": {
+        "source": "github",
+        "repo": "dpearson2699/swift-ios-skills"
+      },
+      "autoUpdate": true
+    },
+    "worktrunk": {
+      "source": {
+        "source": "github",
+        "repo": "max-sixty/worktrunk"
+      }
+    }
+  },
+  "effortLevel": "medium",
+  "modelSettings": {
+    "claude-fable-5": {
+      "effortLevel": "high",
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-1": {
+      "effortLevel": "medium",
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "medium",
+      "autoCompactWindow": 1000000
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-7": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-8": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-5-5": {
+      "effortLevel": "medium",
+      "autoCompactWindow": 600000
+    },
+    "claude-sonnet-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5-5": {
+      "autoCompactWindow": 1000000
+    }
+  },
+  "advisorModel": "fable",
+  "tui": "fullscreen",
+  "voice": {
+    "enabled": true,
+    "mode": "hold"
+  },
+  "skipWorkflowUsageWarning": true,
+  "theme": "light",
+  "editorMode": "vim",
+  "preferredNotifChannel": "ghostty",
+  "autoCompactEnabled": true,
+  "remoteControlAtStartup": true,
+  "inputNeededNotifEnabled": false,
+  "agentPushNotifEnabled": true,
+  "skipAutoPermissionPrompt": true,
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(mise run *:migrate --prod:*) — schema-mutating mise tasks against prod Supabase require explicit go-ahead per CLAUDE.md",
+      "Bash(mise run *:migrate --dev:*) — schema-mutating mise tasks against dev Supabase require explicit go-ahead per CLAUDE.md",
+      "Bash(supabase secrets set:*) — CLAUDE.md explicitly forbids manual/dashboard secret edits; secrets must flow from 1Password via secrets:sync"
+    ]
+  },
+  "voiceEnabled": true
+}

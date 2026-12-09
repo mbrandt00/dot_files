@@ -41,4 +41,3 @@
 .DS_Store
 *.bak-*
 __pycache__/
-claude/private/
