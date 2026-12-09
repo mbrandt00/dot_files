@@ -1,35 +1,58 @@
 #!/usr/bin/env bash
-# Open one group of files in revdiff, floating over the calling Claude pane (revdiff-popup).
-# Notes left in it are pasted back into that pane's Claude input box.
-#   Uncommitted changes: diff against HEAD, so staged, unstaged and new files all show.
-#   Clean tree: everything since the branch left its base (review-base).
+# Claude's side of a grouped review: save a worktree's changes as groups of related files. The
+# user opens them one at a time with prefix+C-v (revdiff-popup --group), floating over their pane;
+# notes come back to that window's Claude. The groups live in the worktree's own git dir
+# (revdiff-groups/: a "groups" list and N.txt descriptions), so each worktree has its own.
 #
-# Usage: revdiff-group [-C DIR] --label TEXT [--description-file FILE] -- FILE…
-#   FILE paths are relative to the worktree root. The description shows on revdiff's `i` key,
-#   as plain text: markdown is not rendered, so align tables yourself (column -t -s'|').
+# Usage: revdiff-group [-C DIR] --clear      forget the groups (before a new plan; after the review)
+#        revdiff-group [-C DIR] --add --label TEXT [--description-file FILE] -- FILE…
+#                                           add the next group; FILE paths are from the worktree root
+#        revdiff-group [-C DIR] --list       the groups, ✓ once reviewed
+#        revdiff-group [-C DIR] --open [N]   open group N (default: the next one) over this pane now
+# The description shows on revdiff's `i` key as plain text: markdown is not rendered, so align
+# tables yourself (column -t -s'|').
 set -euo pipefail
-dir=$PWD label="" desc=""
+usage() { sed -n '7,12p' "$0" >&2; exit 2; }
+dir=$PWD action="" label="" desc="" n=""
 while [[ $# -gt 0 ]]; do
   case $1 in
     -C) dir=$2; shift 2 ;;
-    --label) label=$2; shift 2 ;;
+    --clear | --add | --list) action=${1#--}; shift ;;
+    --open) action=open; shift; if [[ ${1:-} =~ ^[0-9]+$ ]]; then n=$1; shift; fi ;;
+    --label) label=${2//$'\t'/ }; shift 2 ;;
     --description-file) desc=$2; shift 2 ;;
     --) shift; break ;;
-    *) echo "revdiff-group: unknown option $1" >&2; exit 2 ;;
+    *) usage ;;
   esac
 done
-[[ $# -gt 0 ]] || { echo "usage: revdiff-group [-C DIR] --label TEXT [--description-file FILE] -- FILE…" >&2; exit 2; }
-pane=${TMUX_PANE:?revdiff-group: not inside tmux}
 root=$(git -C "$dir" rev-parse --show-toplevel)
-client=$(tmux list-clients -F '#{client_name} #{client_session}' |
-  awk -v s="$(tmux display -p -t "$pane" '#S')" '$2 == s {print $1; exit}')
-[[ -n $client ]] || { echo "revdiff-group: no client attached to this session" >&2; exit 1; }
+store=$(git -C "$root" rev-parse --path-format=absolute --git-path revdiff-groups)
+list=$store/groups
 
-extra=()
-if [[ -n $(git -C "$root" status --porcelain) ]]; then mode=--tree extra=(HEAD); else mode=--branch; fi
-for f in "$@"; do extra+=(-F "$f"); done
-[[ -n $desc ]] && extra+=("--description-file=$(realpath "$desc")")
-
-tmux run-shell -b "$(printf '%q ' "$(dirname "$(realpath "$0")")/revdiff-popup" \
-  "$mode" "$pane" "$root" "$client" --label "$label" -- "${extra[@]}")"
-echo "opened: $label"
+case $action in
+  clear) rm -rf "$store" ;;
+  add)
+    [[ -n $label && $# -gt 0 ]] || usage
+    mkdir -p "$store"
+    n=1
+    if [[ -f $list ]]; then n=$(($(wc -l <"$list") + 1)); fi
+    # revdiff can't show tmux keys, so each description ends with them.
+    { if [[ -n $desc ]]; then cat "$desc"; echo; fi
+      echo "q: close and send your notes to Claude · prefix+C-v: the next group"; } >"$store/$n.txt"
+    (IFS=$'\t'; echo "todo$IFS$label$IFS$*") >>"$list"
+    echo "group $n: $label ($# files)"
+    ;;
+  list)
+    [[ -s $list ]] || { echo "no review groups in $root"; exit 0; }
+    awk -F'\t' '{printf "%d %s %s: %d files\n", NR, ($1 == "done" ? "✓" : "·"), $2, NF - 2}' "$list"
+    ;;
+  open)
+    pane=${TMUX_PANE:?revdiff-group: not inside tmux}
+    client=$(tmux list-clients -F '#{client_name} #{client_session}' |
+      awk -v s="$(tmux display -p -t "$pane" '#S')" '$2 == s {print $1; exit}')
+    [[ -n $client ]] || { echo "revdiff-group: no client attached to this session" >&2; exit 1; }
+    tmux run-shell -b "$(printf '%q ' "$(dirname "$(realpath "$0")")/revdiff-popup" --group "$pane" "$root" "$client" $n)"
+    echo "opening group ${n:-(next)}"
+    ;;
+  *) usage ;;
+esac

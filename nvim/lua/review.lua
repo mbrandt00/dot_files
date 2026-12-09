@@ -74,7 +74,7 @@ vim.keymap.set("n", "<leader>hB", function()
   vim.notify "gitsigns: back to comparing against the index"
 end, { desc = "gitsigns: compare against index again" })
 
--- Review tools, same keys as tmux prefix+v/V/r/R and on the same worktree (the pane's
+-- Review tools, same keys as tmux prefix+v/V/C-v/r/R and on the same worktree (the pane's
 -- Claude worktree, else this pane's directory). Lowercase = uncommitted work,
 -- uppercase = the whole branch since it left its base (like <leader>fg / <leader>fG).
 if vim.env.TMUX and vim.env.TMUX_PANE then
@@ -96,6 +96,7 @@ if vim.env.TMUX and vim.env.TMUX_PANE then
   end
   vim.keymap.set("n", "<leader>rv", function() revdiff "--tree" end, { desc = "revdiff: uncommitted" })
   vim.keymap.set("n", "<leader>rV", function() revdiff "--branch" end, { desc = "revdiff: branch vs base" })
+  vim.keymap.set("n", "<leader>rg", function() revdiff "--group" end, { desc = "revdiff: next review group" })
   vim.keymap.set("n", "<leader>rr", function() tuicr "--tree" end, { desc = "tuicr: uncommitted" })
   vim.keymap.set("n", "<leader>rR", function() tuicr() end, { desc = "tuicr: branch or MR" })
 end

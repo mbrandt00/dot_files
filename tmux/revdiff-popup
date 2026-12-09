@@ -1,55 +1,92 @@
 #!/usr/bin/env bash
 # revdiff floating over the pane (tmux/float: stays in that window, prefix keys still work).
-#   prefix+v  --tree    uncommitted work (working tree, including new files)
-#   prefix+V  --branch  everything since the branch left its base (review-base,
-#                       shared with tuicr and nvim), committed or not
-# Notes left in it are pasted into the window's Claude input box (never with
-# Enter) unless Claude is at a permission prompt; then they stay in the tmux
-# paste buffer "revdiff" for prefix+].
+#   prefix+v  --tree       uncommitted work (working tree, including new files)
+#   prefix+V  --branch     everything since the branch left its base (review-base,
+#                          shared with tuicr and nvim), committed or not
+#   prefix+C-v --group [N] the next group of a grouped review that Claude planned (revdiff-group);
+#                          N opens that group. When every group is reviewed: a menu to reopen one.
+# Notes left in it are sent to the window's Claude (pasted, then Enter) unless Claude is at a
+# permission prompt; then they stay in the tmux paste buffer "revdiff" for prefix+].
 #
-# Usage (from tmux.conf):  run-shell -b "revdiff-popup --tree|--branch PANE DIR CLIENT"
-# A group of files (Claude's grouped reviews): add  [--label TEXT] -- REVDIFF-ARGS…,
-# e.g.  revdiff-popup --tree PANE DIR CLIENT --label "tmux" -- HEAD -F tmux/tmux.conf
+# Usage (from tmux.conf):  run-shell -b "revdiff-popup --tree|--branch|--group PANE DIR CLIENT [N]"
 set -u
 
 self=$(realpath "$0")
+here=$(dirname "$self")
 
-mode=$1 pane=$2 dir=$3 client=$4
-shift 4
-label="" extra=()
-[[ ${1:-} == --label ]] && { label=$2; shift 2; }
-[[ ${1:-} == -- ]] && { shift; extra=("$@"); }
+mode=$1 pane=$2 dir=$3 client=$4 n=${5:-}
 
 say() { tmux display-message -c "$client" -d "${2:-4000}" "revdiff: $1"; }
 
 root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || { say "$dir is not in a git worktree"; exit 0; }
 repo=$(basename "$root")
 
+dirty() { [[ -n $(git -C "$root" status --porcelain 2>/dev/null) ]]; }
+branch_args() {
+  IFS=$'\t' read -r mb what < <("$here/review-base" --any "$root")
+  [[ -n ${mb:-} ]] || { say "no base branch found in $repo"; return 1; }
+  args=("$mb" --untracked)
+}
+
 case $mode in
   --tree)
-    [[ -n $(git -C "$root" status --porcelain 2>/dev/null) ]] || { say "no uncommitted changes in $repo. prefix+V for the branch"; exit 0; }
+    dirty || { say "no uncommitted changes in $repo. prefix+V for the branch"; exit 0; }
     args=(--untracked) what="uncommitted changes"
     ;;
   --branch)
-    IFS=$'\t' read -r mb what < <("$(dirname "$self")/review-base" --any "$root")
-    [[ -n ${mb:-} ]] || { say "no base branch found in $repo"; exit 0; }
-    args=("$mb" --untracked)
+    branch_args || exit 0
     ;;
-  *) echo "usage: revdiff-popup --tree|--branch PANE DIR CLIENT [--label TEXT] [-- REVDIFF-ARGS…]" >&2; exit 2 ;;
+  --group)
+    store=$(git -C "$root" rev-parse --path-format=absolute --git-path revdiff-groups)
+    list=$store/groups
+    [[ -s $list ]] || { say "no review groups in $repo. Ask Claude to plan some (prefix+v/V: everything)" 6000; exit 0; }
+    total=$(wc -l <"$list" | tr -d ' ')
+    [[ -n $n ]] || n=$(awk -F'\t' '$1 == "todo" {print NR; exit}' "$list")
+    if [[ -z $n ]]; then
+      # All reviewed: offer them again.
+      items=()
+      i=0
+      while IFS=$'\t' read -r -a g; do
+        i=$((i + 1))
+        items+=("$i ✓ ${g[1]//\#/##}" "$i" "run-shell -b \"'$self' --group '$pane' '$root' '$client' $i\"")
+      done <"$list"
+      tmux display-menu -c "$client" -T " All $total groups reviewed · reopen one " -- "${items[@]}"
+      exit 0
+    fi
+    IFS=$'\t' read -r -a g < <(sed -n "${n}p" "$list")
+    (( ${#g[@]} >= 3 )) || { say "no group $n in $repo (it has $total)"; exit 0; }
+    # Uncommitted work against HEAD (staged and unstaged together), else the branch.
+    if dirty; then args=(HEAD --untracked) what="uncommitted changes"; else branch_args || exit 0; fi
+    what="$what · $n/$total ${g[1]}"
+    for f in "${g[@]:2}"; do args+=(-F "$f"); done
+    [[ -s $store/$n.txt ]] && args+=("--description-file=$store/$n.txt")
+    ;;
+  *) echo "usage: revdiff-popup --tree|--branch|--group PANE DIR CLIENT [N]" >&2; exit 2 ;;
 esac
-args+=(${extra[@]+"${extra[@]}"}) # empty-array safe under set -u in bash 3.2
-[[ -n $label ]] && what="$what · $label"
 
 out=$(mktemp "${TMPDIR:-/tmp}/revdiff-output-XXXXXX")
-# Floats over the pane and stays in its window (float); wait for revdiff to exit before reading notes.
-"$(dirname "$self")/float" --wait "$pane" "$root" "revdiff · $repo · $what" -- revdiff "${args[@]}" -o "$out" || { rm -f "$out"; exit 0; }
+# Floats over the pane and stays in its window (float); returns once revdiff exits.
+title="revdiff · $repo · $what"
+[[ $mode == --group ]] && title+="  (q, then prefix+C-v: next group)" # revdiff can't show tmux keys
+"$here/float" --wait "$pane" "$root" "$title" -- revdiff "${args[@]}" -o "$out" || { rm -f "$out"; exit 0; }
+# The group was on screen: the next prefix+C-v moves on.
+if [[ $mode == --group ]]; then
+  awk -v n="$n" 'BEGIN {FS = OFS = "\t"} NR == n {$1 = "done"} 1' "$list" >"$list.$$" && mv -f "$list.$$" "$list"
+fi
 if [[ ! -s $out ]]; then rm -f "$out"; exit 0; fi
 
-tmux set-buffer -b revdiff "Address my revdiff annotations in $out (reviewed: $what in $root)."
+# The notes themselves, so Claude can answer without reading a file first; a pointer if they are long.
+if (( $(wc -c <"$out") <= 8000 )); then
+  tmux set-buffer -b revdiff "Address my revdiff notes ($what in $root):
 
-# Into the window's Claude input box, without Enter (claude-paste skips a permission prompt).
-if "$(dirname "$self")/claude-paste" "$pane" revdiff; then
-  say "notes pasted into Claude. Enter sends them" 6000
+$(cat "$out")"
+  rm -f "$out"
 else
-  say "annotations saved. prefix+] in the Claude pane pastes the hand-off" 6000
+  tmux set-buffer -b revdiff "Address my revdiff notes in $out ($what in $root)."
+fi
+
+if "$here/claude-paste" --submit "$pane" revdiff; then
+  say "notes sent to Claude" 3000
+else
+  say "notes saved. prefix+] in the Claude pane pastes them" 6000
 fi

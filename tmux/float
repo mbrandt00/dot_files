@@ -6,7 +6,9 @@
 #
 # Usage: float [--wait] [--size PCT] PANE DIR TITLE -- COMMAND [ARG…]
 #   --size PCT  a centred box PCT% of the window (default: cover PANE; 90% if PANE is small)
-#   --wait      return only after COMMAND exits (or the pane is killed)
+#   --wait      return only after COMMAND exits (or the pane is killed), and exit 1 if the
+#               float was refused. Without --wait a refusal exits 0: tmux's run-shell shows
+#               any other status over the pane.
 set -u
 wait="" size=""
 while :; do
@@ -29,13 +31,28 @@ if [[ -n $size ]]; then
   geom=(-X "$off%" -Y "$off%" -x "$size%" -y "$size%")
 fi
 
+# --wait: the float signals a tmux wait-for channel as its command ends, or as the pane is killed
+# (the shell gets SIGHUP), so the caller wakes at once instead of polling. set -m puts COMMAND in
+# its own foreground process group, so the pane (and the window name) shows it, not bash.
+if [[ -n $wait ]]; then
+  chan="float-$$-$RANDOM"
+  set -- bash -c 'set -m; trap exit HUP TERM INT; trap "tmux wait-for -S $0" EXIT; "$@"; exit' "$chan" "$@"
+fi
+
 if ! float=$(tmux new-pane -A -O -P -F '#{pane_id}' -t "$pane" "${geom[@]}" -c "$dir" -T "$title" \
   "$(printf '%q ' "$@")" 2>&1); then
   [[ $float == *"already has a modal pane"* ]] && float="something is already open in this window"
   tmux display-message -t "$pane" -d 4000 "$title: $float"
-  exit 1
+  [[ -n $wait ]] && exit 1
+  exit 0
 fi
 tmux set-option -p -t "$float" remain-on-exit off
 if [[ -n $wait ]]; then
-  while [[ -n $(tmux display-message -p -t "$float" '#{pane_id}' 2>/dev/null) ]]; do sleep 0.5; done
+  # Backstop for a pane killed before its command ends (bash runs the trap only once that
+  # command exits) or by SIGKILL: look every 2 s. A gone pane prints an empty id, status 0.
+  ( while [[ -n $(tmux display-message -p -t "$float" '#{pane_id}' 2>/dev/null) ]]; do sleep 2; done
+    tmux wait-for -S "$chan" ) >/dev/null 2>&1 &
+  tmux wait-for "$chan"
+  kill $! 2>/dev/null
 fi
+exit 0
