@@ -7,6 +7,9 @@
 #                          N opens that group. When every group is reviewed: a menu to reopen one.
 # Notes left in it are sent to the window's Claude (pasted, then Enter) unless Claude is at a
 # permission prompt; then they stay in the tmux paste buffer "revdiff" for prefix+].
+# If the worktree has an Infinitary task key (revdiff-group --task KEY), the notes go to that task's
+# Crewmate tab with `infinitary-axi task steer KEY` instead; notes over its 4000-character cap are
+# saved in revdiff-groups/notes-*.md and the steer names that file.
 #
 # Usage (from tmux.conf):  run-shell -b "revdiff-popup --tree|--branch|--group PANE DIR CLIENT [N]"
 set -u
@@ -74,6 +77,32 @@ if [[ $mode == --group ]]; then
   awk -v n="$n" 'BEGIN {FS = OFS = "\t"} NR == n {$1 = "done"} 1' "$list" >"$list.$$" && mv -f "$list.$$" "$list"
 fi
 if [[ ! -s $out ]]; then rm -f "$out"; exit 0; fi
+
+store=$(git -C "$root" rev-parse --path-format=absolute --git-path revdiff-groups)
+task=""
+[[ -s $store/task ]] && task=$(<"$store/task")
+
+if [[ -n $task ]]; then
+  header="Address my revdiff notes ($what in $root)"
+  msg="$header:
+
+$(cat "$out")"
+  if (( ${#msg} > 4000 )); then
+    mkdir -p "$store"
+    notes=$store/notes-$(date +%Y%m%d-%H%M%S).md
+    mv -f "$out" "$notes"
+    msg="$header are in $notes. Read that file."
+  else
+    rm -f "$out"
+  fi
+  if infinitary-axi task steer "$task" "$msg" >/dev/null 2>&1; then
+    say "notes sent to Infinitary task $task" 3000
+  else
+    tmux set-buffer -b revdiff "$msg"
+    say "Infinitary is not reachable. Notes saved in tmux buffer revdiff (prefix+] pastes)" 6000
+  fi
+  exit 0
+fi
 
 # The notes themselves, so Claude can answer without reading a file first; a pointer if they are long.
 if (( $(wc -c <"$out") <= 8000 )); then

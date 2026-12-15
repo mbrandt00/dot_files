@@ -45,3 +45,18 @@ open groups yourself: the float takes over their window. Only when they ask in c
 Each note is `## path:LINE (+/-)` or `## path (file-level)`, then the comment. Answer
 questions in chat; make requested changes and say what changed. Don't commit until every
 group is through, unless the user asks. When the review is over, run `--clear`.
+
+## Infinitary tasks
+
+When `CLAUDE_CODE_ENTRYPOINT` is `infinitary` you are a crewmate: the user's tmux has no
+Claude pane for you, and your shell cannot run `infinitary-axi`. Their notes return through
+their own tmux as `infinitary-axi task steer <KEY>`, which lands in your Crewmate tab.
+
+1. Find your task key with the `tasks` tool, then, once per worktree:
+   `revdiff-group -C <worktree> --task <KEY>`. It survives `--clear`.
+2. Plan and `--add` the groups as above.
+3. Show one card saying the groups are ready, with the exact command to paste into a tmux
+   pane in that window: `revdiff-group -C '<worktree>' --open`. Then end your turn; the
+   notes wake you as the captain's line, "Address my revdiff notes (…)", or a path to read
+   when they were over 4,000 characters.
+4. If the app was closed the notes wait in the tmux buffer `revdiff` instead.

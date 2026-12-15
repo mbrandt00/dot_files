@@ -7,18 +7,21 @@
 # Usage: revdiff-group [-C DIR] --clear      forget the groups (before a new plan; after the review)
 #        revdiff-group [-C DIR] --add --label TEXT [--description-file FILE] -- FILE…
 #                                           add the next group; FILE paths are from the worktree root
+#        revdiff-group [-C DIR] --task KEY   send this worktree's notes to Infinitary task KEY
+#                                           (infinitary-axi task steer) instead of a Claude pane
 #        revdiff-group [-C DIR] --list       the groups, ✓ once reviewed
 #        revdiff-group [-C DIR] --open [N]   open group N (default: the next one) over this pane now
 # The description shows on revdiff's `i` key as plain text: markdown is not rendered, so align
 # tables yourself (column -t -s'|').
 set -euo pipefail
-usage() { sed -n '7,12p' "$0" >&2; exit 2; }
-dir=$PWD action="" label="" desc="" n=""
+usage() { sed -n '7,14p' "$0" >&2; exit 2; }
+dir=$PWD action="" label="" desc="" n="" task=""
 while [[ $# -gt 0 ]]; do
   case $1 in
     -C) dir=$2; shift 2 ;;
     --clear | --add | --list) action=${1#--}; shift ;;
     --open) action=open; shift; if [[ ${1:-} =~ ^[0-9]+$ ]]; then n=$1; shift; fi ;;
+    --task) action=task task=$2; shift 2 ;;
     --label) label=${2//$'\t'/ }; shift 2 ;;
     --description-file) desc=$2; shift 2 ;;
     --) shift; break ;;
@@ -30,7 +33,14 @@ store=$(git -C "$root" rev-parse --path-format=absolute --git-path revdiff-group
 list=$store/groups
 
 case $action in
-  clear) rm -rf "$store" ;;
+  # task survives --clear: it names the Infinitary task, not one plan.
+  clear) find "$store" -mindepth 1 ! -name task -delete 2>/dev/null || true ;;
+  task)
+    [[ $task =~ ^[A-Za-z0-9._-]+$ ]] || { echo "revdiff-group: bad task key '$task'" >&2; exit 2; }
+    mkdir -p "$store"
+    echo "$task" >"$store/task"
+    echo "notes go to Infinitary task $task"
+    ;;
   add)
     [[ -n $label && $# -gt 0 ]] || usage
     mkdir -p "$store"
