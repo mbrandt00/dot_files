@@ -1,24 +1,31 @@
 #!/usr/bin/env bash
 # Claude's side of a grouped review: save a worktree's changes as groups of related files. The
 # user opens them one at a time with prefix+C-v (revdiff-popup --group), floating over their pane;
-# notes come back to that window's Claude. The groups live in the worktree's own git dir
-# (revdiff-groups/: a "groups" list and N.txt descriptions), so each worktree has its own.
+# notes are saved, then sent to that window's Claude or the worktree's Infinitary task. The groups
+# live in the worktree's own git dir (revdiff-groups/: a "groups" list and N.txt descriptions), so
+# each worktree has its own.
 #
 # Usage: revdiff-group [-C DIR] --clear      forget the groups (before a new plan; after the review)
 #        revdiff-group [-C DIR] --add --label TEXT [--description-file FILE] -- FILE…
 #                                           add the next group; FILE paths are from the worktree root
+#        revdiff-group [-C DIR] --task KEY   send this worktree's notes to Infinitary task KEY
+#                                           (infinitary-axi task steer) instead of a Claude pane
 #        revdiff-group [-C DIR] --list       the groups, ✓ once reviewed
-#        revdiff-group [-C DIR] --open [N]   open group N (default: the next one) over this pane now
+#        revdiff-group [-C DIR] --open [N]   open group N (default: the next one) now: over this
+#                                           pane in tmux, else in this terminal
+#        revdiff-group [-C DIR] --send [KEY] send the saved notes that were never delivered
 # The description shows on revdiff's `i` key as plain text: markdown is not rendered, so align
 # tables yourself (column -t -s'|').
 set -euo pipefail
-usage() { sed -n '7,12p' "$0" >&2; exit 2; }
-dir=$PWD action="" label="" desc="" n=""
+usage() { sed -n '8,17p' "$0" >&2; exit 2; }
+dir=$PWD action="" label="" desc="" n="" task="" send_to=""
 while [[ $# -gt 0 ]]; do
   case $1 in
     -C) dir=$2; shift 2 ;;
     --clear | --add | --list) action=${1#--}; shift ;;
     --open) action=open; shift; if [[ ${1:-} =~ ^[0-9]+$ ]]; then n=$1; shift; fi ;;
+    --send) action=send; shift; if [[ -n ${1:-} && $1 != -* ]]; then send_to=$1; shift; fi ;;
+    --task) action=task task=$2; shift 2 ;;
     --label) label=${2//$'\t'/ }; shift 2 ;;
     --description-file) desc=$2; shift 2 ;;
     --) shift; break ;;
@@ -30,7 +37,14 @@ store=$(git -C "$root" rev-parse --path-format=absolute --git-path revdiff-group
 list=$store/groups
 
 case $action in
-  clear) rm -rf "$store" ;;
+  # task survives --clear: it names the Infinitary task, not one plan.
+  clear) find "$store" -mindepth 1 ! -name task -delete 2>/dev/null || true ;;
+  task)
+    [[ $task =~ ^[A-Za-z0-9._-]+$ ]] || { echo "revdiff-group: bad task key '$task'" >&2; exit 2; }
+    mkdir -p "$store"
+    echo "$task" >"$store/task"
+    echo "notes go to Infinitary task $task"
+    ;;
   add)
     [[ -n $label && $# -gt 0 ]] || usage
     mkdir -p "$store"
@@ -38,7 +52,7 @@ case $action in
     if [[ -f $list ]]; then n=$(($(wc -l <"$list") + 1)); fi
     # revdiff can't show tmux keys, so each description ends with them.
     { if [[ -n $desc ]]; then cat "$desc"; echo; fi
-      echo "q: close and send your notes to Claude · prefix+C-v: the next group"; } >"$store/$n.txt"
+      echo "q: close and send your notes · prefix+C-v: the next group"; } >"$store/$n.txt"
     (IFS=$'\t'; echo "todo$IFS$label$IFS$*") >>"$list"
     echo "group $n: $label ($# files)"
     ;;
@@ -46,12 +60,16 @@ case $action in
     [[ -s $list ]] || { echo "no review groups in $root"; exit 0; }
     awk -F'\t' '{printf "%d %s %s: %d files\n", NR, ($1 == "done" ? "✓" : "·"), $2, NF - 2}' "$list"
     ;;
+  send) exec "$(dirname "$(realpath "$0")")/revdiff-popup" --send "$root" $send_to ;;
   open)
-    pane=${TMUX_PANE:?revdiff-group: not inside tmux}
+    popup=$(dirname "$(realpath "$0")")/revdiff-popup
+    # A plain terminal, such as one a button opened: review right here.
+    [[ -n ${TMUX_PANE:-} ]] || exec "$popup" --group - "$root" - $n
+    pane=$TMUX_PANE
     client=$(tmux list-clients -F '#{client_name} #{client_session}' |
       awk -v s="$(tmux display -p -t "$pane" '#S')" '$2 == s {print $1; exit}')
     [[ -n $client ]] || { echo "revdiff-group: no client attached to this session" >&2; exit 1; }
-    tmux run-shell -b "$(printf '%q ' "$(dirname "$(realpath "$0")")/revdiff-popup" --group "$pane" "$root" "$client" $n)"
+    tmux run-shell -b "$(printf '%q ' "$popup" --group "$pane" "$root" "$client" $n)"
     echo "opening group ${n:-(next)}"
     ;;
   *) usage ;;
