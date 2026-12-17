@@ -7,9 +7,9 @@ description: Split the changes into groups of related files that the user review
 
 You save the groups; the user opens them when they want. prefix+C-v (nvim `<leader>rg`)
 opens the next group in a floating pane over their pane, in this tmux window. When they
-close it, their notes are sent to this Claude as "Address my revdiff notes (…):" followed
-by the notes, or "… in <file>" when they are long. `revdiff-group` is on PATH (source
-`~/.config/tmux/`).
+close it, their notes are saved under `~/.local/state/revdiff-notes/` and sent to this
+Claude as "Address my revdiff notes (…):" followed by the notes, or "… in <file>" when they
+are long. `revdiff-group` is on PATH (source `~/.config/tmux/`).
 
 ## 1. Plan the groups
 
@@ -59,4 +59,6 @@ their own tmux as `infinitary-axi task steer <KEY>`, which lands in your Crewmat
    pane in that window: `revdiff-group -C '<worktree>' --open`. Then end your turn; the
    notes wake you as the captain's line, "Address my revdiff notes (…)", or a path to read
    when they were over 4,000 characters.
-4. If the app was closed the notes wait in the tmux buffer `revdiff` instead.
+4. Every round is saved under `~/.local/state/revdiff-notes/` before it is sent. If the app
+   was closed or the task already closed, it stays there: the user runs
+   `revdiff-group -C '<worktree>' --send`, adding a live task's key to redirect it.

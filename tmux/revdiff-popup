@@ -5,24 +5,83 @@
 #                          shared with nvim), committed or not
 #   prefix+C-v --group [N] the next group of a grouped review that Claude planned (revdiff-group);
 #                          N opens that group. When every group is reviewed: a menu to reopen one.
-# Notes left in it are sent to the window's Claude (pasted, then Enter) unless Claude is at a
-# permission prompt; then they stay in the tmux paste buffer "revdiff" for prefix+].
-# If the worktree has an Infinitary task key (revdiff-group --task KEY), the notes go to that task's
-# Crewmate tab with `infinitary-axi task steer KEY` instead; notes over its 4000-character cap are
-# saved in revdiff-groups/notes-*.md and the steer names that file.
+# Notes left in it are saved under ~/.local/state/revdiff-notes (REVDIFF_NOTES_DIR) before
+# anything else happens: one new folder per review round, never reused or deleted once it holds
+# notes. A round is then sent to the Infinitary task in revdiff-groups/task (revdiff-group --task
+# KEY) with `infinitary-axi task steer KEY`, or, with no task, pasted into the window's Claude.
+# A round that could not be delivered stays there until --send (revdiff-group --send).
 #
 # Usage (from tmux.conf):  run-shell -b "revdiff-popup --tree|--branch|--group PANE DIR CLIENT [N]"
+#        PANE "-" (revdiff-group --open outside tmux): revdiff runs in this terminal.
+#        revdiff-popup --send DIR [KEY]   send DIR's undelivered rounds, to KEY if given
 set -u
 
 self=$(realpath "$0")
 here=$(dirname "$self")
 
-mode=$1 pane=$2 dir=$3 client=$4 n=${5:-}
+mode=$1
+if [[ $mode == --send ]]; then
+  pane=- dir=$2 client="" n="" send_to=${3:-}
+else
+  pane=$2 dir=$3 client=$4 n=${5:-}
+fi
 
-say() { tmux display-message -c "$client" -d "${2:-4000}" "revdiff: $1"; }
+say() {
+  # display-message expands #(…) and #{…}; a doubled # is literal.
+  if [[ $pane == - ]]; then echo "revdiff: $1"; else tmux display-message -c "$client" -d "${2:-4000}" "revdiff: ${1//\#/##}"; fi
+}
 
 root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || { say "$dir is not in a git worktree"; exit 0; }
 repo=$(basename "$root")
+store=$(git -C "$root" rev-parse --path-format=absolute --git-path revdiff-groups)
+# Outside the git dir: --clear and removing a worktree must not take notes with them.
+notes=${REVDIFF_NOTES_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/revdiff-notes}/$repo-$(printf %s "$root" | cksum | cut -d' ' -f1)
+
+# The person's command is not on a tmux server's PATH: the app ships it inside its bundle.
+infinitary() {
+  local cli=${INFINITARY_CLI:-}
+  [[ -n $cli ]] || cli=$(command -v infinitary-axi) || cli=/Applications/Infinitary.app/Contents/Resources/axi-bin/infinitary-axi
+  "$cli" "$@"
+}
+
+# Send one saved round; "sent" records that it arrived and where. $2 overrides the destination.
+deliver() {
+  local round=$1 task=${2:-} msg header answer why
+  [[ -n $task || ! -s $round/task ]] || task=$(<"$round/task")
+  header="Address my revdiff notes ($(<"$round/what") in $root)"
+  printf '%s:\n\n%s\n' "$header" "$(<"$round/notes.md")" >"$round/message.md"
+  msg=$(<"$round/message.md")
+
+  if [[ -n $task ]]; then
+    echo "$task" >"$round/task"
+    # task steer takes at most 4000 characters.
+    (( ${#msg} <= 4000 )) || msg="$header are in $round/message.md. Read that file."
+    if answer=$(infinitary task steer "$task" "$msg" 2>&1); then
+      echo "task $task" >"$round/sent"
+      say "notes sent to Infinitary task $task" 3000
+      return 0
+    fi
+    why=$(sed -n 's/^error: //p' <<<"$answer" | head -1)
+    [[ -n $why ]] || why=$(head -1 <<<"$answer")
+    # The retry comes first: a narrow terminal cuts the end of the line.
+    say "NOT sent to $task, notes saved. Retry: revdiff-group --send. ${why:-No answer}" 10000
+    return 1
+  fi
+
+  if [[ $pane == - ]]; then
+    say "notes saved in $round/message.md (no task: revdiff-group -C '$root' --send KEY)" 8000
+    return 1
+  fi
+  # The notes themselves, so Claude can answer without reading a file first; a pointer if they are long.
+  (( $(wc -c <"$round/message.md") <= 8000 )) || msg="Address my revdiff notes in $round/message.md ($(<"$round/what") in $root)."
+  tmux set-buffer -b revdiff "$msg"
+  if "$here/claude-paste" --submit "$pane" revdiff; then
+    echo "pane $pane" >"$round/sent"
+    say "notes sent to Claude" 3000
+  else
+    say "notes saved. prefix+] in the Claude pane pastes them" 6000
+  fi
+}
 
 dirty() { [[ -n $(git -C "$root" status --porcelain 2>/dev/null) ]]; }
 branch_args() {
@@ -32,6 +91,22 @@ branch_args() {
 }
 
 case $mode in
+  --send)
+    found=0 failed=0
+    for round in "$notes"/*/; do
+      round=${round%/}
+      [[ -s $round/notes.md && ! -e $round/sent ]] || continue
+      # Still on screen: an O flush wrote these, and the review is not over.
+      [[ -s $round/open ]] && kill -0 "$(<"$round/open")" 2>/dev/null && continue
+      found=$((found + 1))
+      # A round with no task of its own goes to the worktree's current one.
+      to=$send_to
+      [[ -n $to || -s $round/task || ! -s $store/task ]] || to=$(<"$store/task")
+      deliver "$round" "$to" || failed=$((failed + 1))
+    done
+    (( found )) || say "no undelivered notes for $repo"
+    exit $(( failed > 0 ))
+    ;;
   --tree)
     dirty || { say "no uncommitted changes in $repo. prefix+V for the branch"; exit 0; }
     args=(--untracked) what="uncommitted changes"
@@ -40,7 +115,6 @@ case $mode in
     branch_args || exit 0
     ;;
   --group)
-    store=$(git -C "$root" rev-parse --path-format=absolute --git-path revdiff-groups)
     list=$store/groups
     [[ -s $list ]] || { say "no review groups in $repo. Ask Claude to plan some (prefix+v/V: everything)" 6000; exit 0; }
     total=$(wc -l <"$list" | tr -d ' ')
@@ -53,6 +127,7 @@ case $mode in
         i=$((i + 1))
         items+=("$i ✓ ${g[1]//\#/##}" "$i" "run-shell -b \"'$self' --group '$pane' '$root' '$client' $i\"")
       done <"$list"
+      [[ $pane != - ]] || { say "all $total groups reviewed. revdiff-group -C '$root' --open N reopens one"; exit 0; }
       tmux display-menu -c "$client" -T " All $total groups reviewed · reopen one " -- "${items[@]}"
       exit 0
     fi
@@ -67,55 +142,42 @@ case $mode in
   *) echo "usage: revdiff-popup --tree|--branch|--group PANE DIR CLIENT [N]" >&2; exit 2 ;;
 esac
 
-out=$(mktemp "${TMPDIR:-/tmp}/revdiff-output-XXXXXX")
-# Floats over the pane and stays in its window (float); returns once revdiff exits.
+mkdir -p "$notes" && round=$(mktemp -d "$notes/$(date +%Y%m%d-%H%M%S)-XXXXXX") ||
+  { say "cannot write $notes, so nothing was opened" 8000; exit 1; }
+out=$round/notes.md
+echo "$what" >"$round/what"
+echo $$ >"$round/open"
+[[ ! -s $store/task ]] || cp "$store/task" "$round/task"
+
+# Floats over the pane and stays in its window (float); returns once revdiff exits. The status
+# file tells a finished review from one that was killed or failed.
 title="revdiff · $repo · $what"
 [[ $mode == --group ]] && title+="  (q, then prefix+C-v: next group)" # revdiff can't show tmux keys
-"$here/float" --wait "$pane" "$root" "$title" -- revdiff "${args[@]}" -o "$out" || { rm -f "$out"; exit 0; }
-# The group was on screen: the next prefix+C-v moves on.
-if [[ $mode == --group ]]; then
-  awk -v n="$n" 'BEGIN {FS = OFS = "\t"} NR == n {$1 = "done"} 1' "$list" >"$list.$$" && mv -f "$list.$$" "$list"
+# set -m gives revdiff its own foreground group, so tmux names the pane revdiff, not bash.
+run=(bash -c 'set -m; "$@"; echo $? >"$0"' "$round/status" revdiff "${args[@]}" -o "$out")
+if [[ $pane == - ]]; then
+  (cd "$root" && "${run[@]}")
+else
+  "$here/float" --wait "$pane" "$root" "$title" -- "${run[@]}"
 fi
-if [[ ! -s $out ]]; then rm -f "$out"; exit 0; fi
+rm -f "$round/open"
 
-store=$(git -C "$root" rev-parse --path-format=absolute --git-path revdiff-groups)
-task=""
-[[ -s $store/task ]] && task=$(<"$store/task")
-
-if [[ -n $task ]]; then
-  header="Address my revdiff notes ($what in $root)"
-  msg="$header:
-
-$(cat "$out")"
-  if (( ${#msg} > 4000 )); then
-    mkdir -p "$store"
-    notes=$store/notes-$(date +%Y%m%d-%H%M%S).md
-    mv -f "$out" "$notes"
-    msg="$header are in $notes. Read that file."
+status=""
+[[ ! -s $round/status ]] || status=$(<"$round/status")
+if [[ $status != 0 ]]; then
+  if [[ -s $out ]]; then
+    say "revdiff did not finish. Its flushed notes are saved; revdiff-group -C '$root' --send sends them" 8000
   else
-    rm -f "$out"
-  fi
-  if infinitary-axi task steer "$task" "$msg" >/dev/null 2>&1; then
-    say "notes sent to Infinitary task $task" 3000
-  else
-    tmux set-buffer -b revdiff "$msg"
-    say "Infinitary is not reachable. Notes saved in tmux buffer revdiff (prefix+] pastes)" 6000
+    rm -rf "$round"
+    [[ -z $status ]] || say "revdiff failed (status $status); nothing was marked reviewed" 8000
   fi
   exit 0
 fi
 
-# The notes themselves, so Claude can answer without reading a file first; a pointer if they are long.
-if (( $(wc -c <"$out") <= 8000 )); then
-  tmux set-buffer -b revdiff "Address my revdiff notes ($what in $root):
-
-$(cat "$out")"
-  rm -f "$out"
-else
-  tmux set-buffer -b revdiff "Address my revdiff notes in $out ($what in $root)."
+# The group was on screen and its notes, if any, are on disk: the next prefix+C-v moves on.
+if [[ $mode == --group ]]; then
+  awk -v n="$n" 'BEGIN {FS = OFS = "\t"} NR == n {$1 = "done"} 1' "$list" >"$list.$$" && mv -f "$list.$$" "$list"
 fi
-
-if "$here/claude-paste" --submit "$pane" revdiff; then
-  say "notes sent to Claude" 3000
-else
-  say "notes saved. prefix+] in the Claude pane pastes them" 6000
-fi
+if [[ ! -s $out ]]; then rm -rf "$round"; exit 0; fi
+deliver "$round"
+exit 0
