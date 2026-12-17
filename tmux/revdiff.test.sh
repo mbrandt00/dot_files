@@ -21,7 +21,7 @@ cat >"$tmp/bin/task-cli" <<STUB
 #!/usr/bin/env bash
 case \$(cat "$tmp/app") in
   down) printf 'error: Infinitary is not open, so infinitary-axi cannot reach it\ncode: NO_CHANNEL\n'; exit 1 ;;
-  closed) [[ \$3 != CONF-1 ]] || { printf 'error: This task is closed, so its crewmate cannot be told anything.\ncode: REFUSED\n'; exit 1; } ;;
+  closed) [[ \$3 != TASK-1 ]] || { printf 'error: This task is closed, so its crewmate cannot be told anything.\ncode: REFUSED\n'; exit 1; } ;;
 esac
 n=\$((\$(find "$tmp/inbox" -name '*.msg' | wc -l) + 1))
 printf '%s' "\$3" >"$tmp/inbox/\$n.to"
@@ -99,7 +99,7 @@ plan() {
 
 app up
 plan
-"$here/revdiff-group" --task CONF-1 >/dev/null
+"$here/revdiff-group" --task TASK-1 >/dev/null
 start_tmux "$tmp/bin/task-cli"
 
 # Intent: two consecutive identified groups each reach the task, and neither replaces the other.
@@ -110,7 +110,7 @@ await arrived 2
 check "group 1 message names its group and file" has "1/2 Server start" "$tmp/inbox/1.msg"
 check "group 1 message holds its note" has "Why not set -u only?" "$tmp/inbox/1.msg"
 check "group 2 message names its group" has "2/2 Docs" "$tmp/inbox/2.msg"
-check "both went to CONF-1" is "$(cat "$tmp/inbox"/*.to)" CONF-1CONF-1
+check "both went to TASK-1" is "$(cat "$tmp/inbox"/*.to)" TASK-1TASK-1
 check "both groups are marked reviewed" is "$(status_of 1)$(status_of 2)" donedone
 check "each round is kept" is "$(rounds)" 2
 
@@ -134,14 +134,14 @@ check "and keeps no empty round" is "$(rounds)" 3
 plan
 app down
 check "review while the app is closed" review "Keep this through a restart."
-check "says it was not sent and why" await screen "NOT sent to CONF-1, notes saved. Retry: revdiff-group --send. Infinitary is not open"
+check "says it was not sent and why" await screen "NOT sent to TASK-1, notes saved. Retry: revdiff-group --send. Infinitary is not open"
 check "the note is on disk" grep -rqF "Keep this through a restart." "$HOME/.local/state/revdiff-notes"
 check "nothing arrived" is "$(sent)" 3
 tmux -L $srv kill-server
 app up
 out=$(INFINITARY_CLI=$tmp/bin/task-cli "$here/revdiff-group" --send)
 check "--send delivers after the restart" has "Keep this through a restart." "$tmp/inbox/4.msg"
-check "and says where" is "$out" "revdiff: notes sent to Infinitary task CONF-1"
+check "and says where" is "$out" "revdiff: notes sent to Infinitary task TASK-1"
 out=$(INFINITARY_CLI=$tmp/bin/task-cli "$here/revdiff-group" --send)
 check "a second --send sends nothing again" is "$(sent)" 4
 
@@ -153,8 +153,8 @@ check "review toward a closed task" review "This one needs a new home."
 check "says the task is closed" await screen "This task is closed"
 INFINITARY_CLI=$tmp/bin/task-cli "$here/revdiff-group" --send >/dev/null
 check "--send to the same closed task fails" is $? 1
-INFINITARY_CLI=$tmp/bin/task-cli "$here/revdiff-group" --send CONF-2 >/dev/null
-check "--send KEY redirects it" is "$(cat "$tmp/inbox/5.to")" CONF-2
+INFINITARY_CLI=$tmp/bin/task-cli "$here/revdiff-group" --send TASK-2 >/dev/null
+check "--send KEY redirects it" is "$(cat "$tmp/inbox/5.to")" TASK-2
 check "with the note" has "This one needs a new home." "$tmp/inbox/5.msg"
 app up
 
@@ -190,14 +190,14 @@ fi
 
 # Intent: one command opens the review from a terminal that is not tmux.
 plan
-"$here/revdiff-group" --task CONF-3 >/dev/null
+"$here/revdiff-group" --task TASK-3 >/dev/null
 tmux -L $srv kill-server
 tmux -L $outer kill-server 2>/dev/null
 env -u TMUX LANG=en_US.UTF-8 tmux -u -L $outer -f /dev/null new-session -d -x 140 -y 41 -c "$repo" \
   "env -u TMUX -u TMUX_PANE INFINITARY_CLI='$tmp/bin/task-cli' '$here/revdiff-group' --open; exec sleep 600"
 check "--open shows revdiff in that terminal" await screen "? help"
 keys A && await screen "[enter] save" && keys -l "From a plain terminal." && keys Enter && await screen "1 annotation" && keys q
-check "its note reaches the task" await screen "notes sent to Infinitary task CONF-3"
+check "its note reaches the task" await screen "notes sent to Infinitary task TASK-3"
 check "with the text" has "From a plain terminal." "$tmp/inbox/$(sent).msg"
 
 echo
